@@ -413,6 +413,11 @@
         }
         requestAnimationFrame(loop);
 
+        // Intersection Observer for Reveal
+        const obs = new IntersectionObserver(entries => {
+            entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
+        }, { threshold: 0.1 });
+
         // Render Mock Gallery
         const W = [
             { id: 1, src: "https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?q=80&w=800", title: "Organic Vision" },
@@ -428,11 +433,6 @@
             gallery.appendChild(el);
             obs.observe(el);
         });
-
-        // Intersection Observer for Reveal
-        var obs = new IntersectionObserver(entries => {
-            entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('in'); });
-        }, { threshold: 0.1 });
 
         // Re-observe if needed, but observer is already defined above the loop now (moved it up in logic or handled correctly)
         // Correcting: Define obs before loop or use it inside.
