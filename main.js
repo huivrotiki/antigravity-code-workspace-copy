@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+gsap.registerPlugin(ScrollTrigger);
 
 window.W = [];
 window.vIdx = 0;
@@ -105,6 +108,17 @@ function bindC() {
   })
 }
 
+/* ═══ SERIES FILTER ═══ */
+let activeSeries = 'all';
+document.getElementById('seriesBar').addEventListener('click', e => {
+  const btn = e.target.closest('.sb-btn');
+  if (!btn) return;
+  activeSeries = btn.dataset.series;
+  document.querySelectorAll('.sb-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAll();
+});
+
 /* ═══ GALLERY RENDER ═══ */
 const cardSizes = [
   { w: 'clamp(280px,28vw,420px)', h: 'clamp(350px,38vw,520px)' },
@@ -115,12 +129,12 @@ const cardSizes = [
 ];
 
 function renderAll() {
-  const vis = W.filter(w => w.visible);
+  const vis = W.filter(w => w.visible && (activeSeries === 'all' || w.series === activeSeries));
   const hTrack = document.getElementById('hTrack'); hTrack.innerHTML = '';
   const hCount = Math.min(vis.length, 5);
   for (let i = 0; i < hCount; i++) {
     const w = vis[i], sz = cardSizes[i % cardSizes.length];
-    const card = document.createElement('div'); card.className = 'h-card ns-reveal';
+    const card = document.createElement('div'); card.className = 'h-card';
     card.dataset.side = (i % 2 === 0 ? 'left' : 'right');
     card.style.width = sz.w; card.style.height = sz.h; card.style.transitionDelay = `${i * 90}ms`;
     card.innerHTML = `<div class="h-card-inner" data-wid="${w.id}">
@@ -142,52 +156,52 @@ function renderAll() {
   }
   const vGrid = document.getElementById('vGrid'); vGrid.innerHTML = '';
   for (let i = hCount; i < vis.length; i++) {
-    const w = vis[i]; const item = document.createElement('div'); item.className = 'v-item rv ns-reveal'; item.dataset.side = ((i - hCount) % 2 === 0 ? 'left' : 'right'); item.style.transitionDelay = `${((i - hCount) % 6) * 85}ms`;
+    const w = vis[i]; const item = document.createElement('div'); item.className = 'v-item rv'; item.dataset.side = ((i - hCount) % 2 === 0 ? 'left' : 'right');
     item.innerHTML = `<img src="${w.src}" alt="${w.title}">
       <div class="v-label"><span>${w.title}</span><small>${w.idx}</small></div><div class="v-line"></div>`;
     item.addEventListener('click', () => openV(w.id)); vGrid.appendChild(item);
   }
-  // Horizontal drag removed — masonry grid uses vertical scrolling only.
   observeRv();
-  window.addEventListener('scroll', updateAsymmetricScroll, { passive: true });
-  window.addEventListener('resize', updateAsymmetricScroll);
-  window.addEventListener('load', updateAsymmetricScroll); bindC();
+  bindC();
+  initDiagonalScroll();
 }
 // DO NOT call renderAll() synchronously — it's called by loadWorks() after API data arrives.
-observeReveal();
-updateAsymmetricScroll();
 
+function initDiagonalScroll() {
+  // Kill previous ScrollTrigger instances to avoid duplicates on re-render
+  ScrollTrigger.getAll().forEach(st => st.kill());
 
-
-function updateAsymmetricScroll() {
-  const els = document.querySelectorAll('.ns-reveal');
-  const vh = window.innerHeight || 1;
-  els.forEach((el) => {
-    const r = el.getBoundingClientRect();
-    const mid = r.top + r.height * 0.5;
-    // Position relative to screen center (-0.5 to 0.5)
-    const p = (mid / vh) - 0.5;
-
-    // Extremely subtle vertical parallax only, no horizontal escaping
-    const speedY = 50;
-    const y = p * speedY;
-
-    // Disable horizontal scroll offset to keep masonry strict
-    el.style.setProperty('--scroll-x', '0px');
-    el.style.setProperty('--scroll-y', `${y.toFixed(2)}px`);
-  });
-}
-function observeReveal() {
-  const els = document.querySelectorAll('.ns-reveal:not(.in)');
-  const io = new IntersectionObserver((entries, obs) => {
-    entries.forEach(entry => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('in');
-        obs.unobserve(entry.target);
+  // Animate each card in the horizontal track
+  document.querySelectorAll('.h-card').forEach((card) => {
+    const side = card.dataset.side === 'left' ? -1 : 1;
+    gsap.set(card, { opacity: 0, x: side * 120, y: 60, rotation: side * 3 });
+    gsap.to(card, {
+      opacity: 1, x: 0, y: 0, rotation: 0,
+      ease: 'power2.out',
+      scrollTrigger: {
+        trigger: card,
+        start: 'top 90%',
+        end: 'top 40%',
+        scrub: 1
       }
-    })
-  }, { threshold: 0.1, rootMargin: '0px 0px -100px 0px' });
-  els.forEach(el => io.observe(el));
+    });
+  });
+
+  // Animate vertical grid items with diagonal entry
+  document.querySelectorAll('.v-item').forEach((item) => {
+    const side = item.dataset.side === 'left' ? -1 : 1;
+    gsap.set(item, { opacity: 0, x: side * 80, y: 40 });
+    gsap.to(item, {
+      opacity: 1, x: 0, y: 0,
+      ease: 'power2.out',
+      scrollTrigger: {
+        trigger: item,
+        start: 'top 92%',
+        end: 'top 50%',
+        scrub: 0.8
+      }
+    });
+  });
 }
 
 function observeRv() {
@@ -200,21 +214,59 @@ function observeRv() {
 }
 observeRv();
 
-/* ═══ VIEWER — cinematic transitions ═══ */
+/* ═══ VIEWER — WebGL displacement transitions ═══ */
 const viewer = document.getElementById('viewer'), vS = document.getElementById('vS');
-function getV() { return W.filter(w => w.visible) }
+function getV() { return W.filter(w => w.visible && (activeSeries === 'all' || w.series === activeSeries)) }
+
+/* displacement shader — wave crossfade between two textures */
+const DISP_V = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+const DISP_F = [
+  'uniform sampler2D uTex1,uTex2;uniform float uProgress,uDir;varying vec2 vUv;',
+  'void main(){',
+  '  float w=sin(vUv.y*3.14159+uProgress*3.14159)*0.12;',
+  '  vec2 u1=vUv+vec2(w*uProgress*uDir,0.);',
+  '  vec2 u2=vUv-vec2(w*(1.0-uProgress)*uDir,0.);',
+  '  gl_FragColor=mix(texture2D(uTex1,u1),texture2D(uTex2,u2),uProgress);',
+  '}'
+].join('\n');
+
+let glScene, glCam, glRenderer, glMat, glRaf;
+
+function initViewerGL() {
+  if (glScene) return;
+  glScene = new THREE.Scene();
+  glCam = new THREE.OrthographicCamera(-.5, .5, .5, -.5, .1, 10);
+  glCam.position.z = 1;
+  glRenderer = new THREE.WebGLRenderer({ alpha: true });
+  glRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  glRenderer.domElement.className = 'v-canvas';
+  glMat = new THREE.ShaderMaterial({
+    uniforms: { uTex1: { value: null }, uTex2: { value: null }, uProgress: { value: 0 }, uDir: { value: 1 } },
+    vertexShader: DISP_V, fragmentShader: DISP_F, transparent: true
+  });
+  glScene.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glMat));
+}
+
+const texLoad = new THREE.TextureLoader();
+function loadTex(src) { return new Promise(ok => texLoad.load(src, t => { t.minFilter = t.magFilter = THREE.LinearFilter; ok(t) })) }
+
+function clearStage() { while (vS.firstChild) vS.removeChild(vS.firstChild) }
+function sizeGL() { if (glRenderer) glRenderer.setSize(vS.clientWidth, vS.clientHeight) }
+function renderLoop() { glRenderer.render(glScene, glCam); glRaf = requestAnimationFrame(renderLoop) }
 
 function openV(wid) {
   const vis = getV(); vIdx = vis.findIndex(w => w.id === wid); if (vIdx < 0) return;
-  vS.innerHTML = '';
-  const img = document.createElement('img'); img.src = vis[vIdx].src; img.className = 'vi-init';
-  vS.appendChild(img);
+  initViewerGL(); clearStage();
+  vS.appendChild(glRenderer.domElement);
+  sizeGL();
+  glMat.uniforms.uProgress.value = 0;
   viewer.classList.remove('closing'); viewer.classList.add('open');
   document.body.style.overflow = 'hidden';
-  // Use setTimeout to ensure the DOM has updated before adding the 'vi-in' class to trigger transition
-  setTimeout(() => {
-    img.className = 'vi-in';
-  }, 50);
+  loadTex(vis[vIdx].src).then(tex => {
+    glMat.uniforms.uTex1.value = tex;
+    glMat.uniforms.uTex2.value = tex;
+    renderLoop();
+  });
   updVI();
 }
 function updVI() {
@@ -224,31 +276,29 @@ function updVI() {
 }
 function navV(d) {
   if (vBusy) return; vBusy = true;
-  const vis = getV(), old = vS.querySelector('img');
-  if (old) {
-    old.className = d > 0 ? 'vi-out-l' : 'vi-out-r';
-  }
-
+  const vis = getV();
   vIdx = (vIdx + d + vis.length) % vis.length;
-  const n = document.createElement('img'); n.src = vis[vIdx].src;
-  n.className = 'vi-init'; vS.appendChild(n);
-
-  setTimeout(() => {
-    n.className = 'vi-in';
-  }, 50);
-
+  glMat.uniforms.uDir.value = d;
+  glMat.uniforms.uProgress.value = 0;
+  loadTex(vis[vIdx].src).then(tex => {
+    glMat.uniforms.uTex2.value = tex;
+    gsap.to(glMat.uniforms.uProgress, {
+      value: 1, duration: .9, ease: 'power2.inOut',
+      onComplete() { glMat.uniforms.uTex1.value = tex; glMat.uniforms.uProgress.value = 0; vBusy = false }
+    });
+  });
   updVI();
-  setTimeout(() => { if (old && old.parentNode) old.remove(); vBusy = false }, 850);
 }
 function closeV() {
-  const img = vS.querySelector('img'); if (img) img.className = 'vi-close';
-
-  // Delay to match the CSS clip-path transition time (.8s) 
-  setTimeout(() => {
+  if (glRaf) cancelAnimationFrame(glRaf);
+  if (!glRenderer) return;
+  gsap.to(glRenderer.domElement, { opacity: 0, duration: .5, onComplete() {
     viewer.classList.add('closing'); viewer.classList.remove('open');
-    document.body.style.overflow = ''; setTimeout(() => vS.innerHTML = '', 700)
-  }, 700);
+    document.body.style.overflow = '';
+    setTimeout(() => { clearStage(); if (glRenderer) glRenderer.domElement.style.opacity = '' }, 700);
+  }});
 }
+window.addEventListener('resize', () => { if (viewer.classList.contains('open')) sizeGL() });
 
 document.getElementById('vX').addEventListener('click', closeV);
 viewer.addEventListener('click', e => { if (e.target === viewer || e.target === vS) closeV() });
