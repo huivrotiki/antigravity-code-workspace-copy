@@ -1,9 +1,74 @@
-/* WORKS array moved to works_data.js */
+import * as THREE from 'three';
 
-window.W = typeof WORKS !== 'undefined' ? [...WORKS] : [];
+window.W = [];
 window.vIdx = 0;
 window.vBusy = false;
 let W = window.W, vIdx = window.vIdx, vBusy = window.vBusy;
+
+const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL) || '';
+
+async function loadWorks() {
+  try {
+    const res = await fetch(`${API_BASE}/api/works`);
+    if (res.ok) {
+      const data = await res.json();
+      window.W = data;
+      W = window.W;
+      renderAll();
+      renderAW();
+    }
+  } catch (err) {
+    console.error("Failed to load works:", err);
+  }
+}
+
+async function saveWorksToAPI() {
+  try {
+    await fetch(`${API_BASE}/api/works`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(W)
+    });
+  } catch (err) {
+    console.error('Failed to save works:', err);
+  }
+}
+
+async function loadSettings() {
+  try {
+    const res = await fetch(`${API_BASE}/api/settings`);
+    if (res.ok) {
+      const s = await res.json();
+      // Apply loaded settings to DOM
+      document.getElementById('sN').value = s.artistName || '';
+      document.getElementById('sS').value = s.subtitle || '';
+      document.getElementById('sAH').value = s.aboutHeading || '';
+      document.getElementById('sAT').value = s.aboutText || '';
+      document.getElementById('sI').value = s.instagramUrl || '';
+      if (s.colors) {
+        ['B', 'F', 'A', 'O'].forEach(k => {
+          const map = { B: 'bg', F: 'fg', A: 'accent', O: 'orb' };
+          const val = s.colors[map[k]];
+          if (val) {
+            const p = document.getElementById('c' + k);
+            const t = document.getElementById('c' + k + 't');
+            if (p) p.value = val;
+            if (t) t.value = val;
+          }
+        });
+      }
+      if (s.noise !== undefined) {
+        document.getElementById('cN').value = s.noise;
+        document.getElementById('cNt').textContent = s.noise;
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load settings:', err);
+  }
+}
+
+loadWorks();
+loadSettings();
 
 
 
@@ -60,8 +125,10 @@ function renderAll() {
     card.style.width = sz.w; card.style.height = sz.h; card.style.transitionDelay = `${i * 90}ms`;
     card.innerHTML = `<div class="h-card-inner" data-wid="${w.id}">
       <img src="${w.src}" alt="${w.title}">
-      <span class="num">${w.idx}</span>
-      <div class="h-title"><span>${w.title}</span></div>
+      <div class="h-title-wrapper">
+        <span class="h-title-main">${w.title}</span>
+        <span class="h-title-sub">${w.idx}</span>
+      </div>
     </div>`;
     card.querySelector('.h-card-inner').addEventListener('click', () => openV(w.id));
     const inner = card.querySelector('.h-card-inner');
@@ -80,19 +147,13 @@ function renderAll() {
       <div class="v-label"><span>${w.title}</span><small>${w.idx}</small></div><div class="v-line"></div>`;
     item.addEventListener('click', () => openV(w.id)); vGrid.appendChild(item);
   }
-  let isDown = false, startX, scrollL;
-  hTrack.onmousedown = e => { isDown = true; startX = e.pageX - hTrack.offsetLeft; scrollL = hTrack.scrollLeft; hTrack.style.cursor = 'grabbing' };
-  hTrack.onmouseleave = hTrack.onmouseup = () => { isDown = false; hTrack.style.cursor = 'grab' };
-  hTrack.onmousemove = e => {
-    if (!isDown) return; e.preventDefault();
-    hTrack.scrollLeft = scrollL - (e.pageX - hTrack.offsetLeft - startX) * 1.5
-  };
+  // Horizontal drag removed — masonry grid uses vertical scrolling only.
   observeRv();
   window.addEventListener('scroll', updateAsymmetricScroll, { passive: true });
   window.addEventListener('resize', updateAsymmetricScroll);
   window.addEventListener('load', updateAsymmetricScroll); bindC();
 }
-renderAll();
+// DO NOT call renderAll() synchronously — it's called by loadWorks() after API data arrives.
 observeReveal();
 updateAsymmetricScroll();
 
@@ -101,22 +162,19 @@ updateAsymmetricScroll();
 function updateAsymmetricScroll() {
   const els = document.querySelectorAll('.ns-reveal');
   const vh = window.innerHeight || 1;
-  els.forEach((el, i) => {
+  els.forEach((el) => {
     const r = el.getBoundingClientRect();
     const mid = r.top + r.height * 0.5;
     // Position relative to screen center (-0.5 to 0.5)
     const p = (mid / vh) - 0.5;
 
-    // Asymmetric speed based on side
-    const isLeft = el.dataset.side === 'left';
-    const speedY = isLeft ? 180 : 250;
-    const speedX = isLeft ? -40 : 40;
-
+    // Extremely subtle vertical parallax only, no horizontal escaping
+    const speedY = 50;
     const y = p * speedY;
-    const x = p * speedX;
 
-    el.style.setProperty('--scrollX', `${x.toFixed(2)}px`);
-    el.style.setProperty('--scrollY', `${y.toFixed(2)}px`);
+    // Disable horizontal scroll offset to keep masonry strict
+    el.style.setProperty('--scroll-x', '0px');
+    el.style.setProperty('--scroll-y', `${y.toFixed(2)}px`);
   });
 }
 function observeReveal() {
@@ -255,11 +313,21 @@ function renderAW() {
   a.innerHTML = '<span class="pl">+</span><span>Add Work</span>';
   a.addEventListener('click', addW); g.appendChild(a);
   g.querySelectorAll('.we').forEach(b => b.addEventListener('click', () => openE(+b.dataset.id)));
-  g.querySelectorAll('.wt').forEach(b => b.addEventListener('click', () => {
-    const w = W.find(x => x.id === +b.dataset.id); if (w) { w.visible = !w.visible; renderAW(); renderAll(); toast(w.visible ? 'Shown' : 'Hidden') }
+  g.querySelectorAll('.wt').forEach(b => b.addEventListener('click', async () => {
+    const w = W.find(x => x.id === +b.dataset.id);
+    if (w) {
+      w.visible = !w.visible;
+      await saveWorksToAPI();
+      renderAW(); renderAll(); toast(w.visible ? 'Shown' : 'Hidden');
+    }
   }));
-  g.querySelectorAll('.wd').forEach(b => b.addEventListener('click', () => {
-    if (confirm('Delete?')) { W = W.filter(x => x.id !== +b.dataset.id); renderAW(); renderAll(); toast('Deleted') }
+  g.querySelectorAll('.wd').forEach(b => b.addEventListener('click', async () => {
+    if (confirm('Delete?')) {
+      W = W.filter(x => x.id !== +b.dataset.id);
+      window.W = W;
+      await saveWorksToAPI();
+      renderAW(); renderAll(); toast('Deleted');
+    }
   }));
 }
 let eId = null; const emB = document.getElementById('emB');
@@ -268,26 +336,34 @@ function openE(id) {
   document.getElementById('eT').value = w.title; document.getElementById('eI').value = w.idx; emB.classList.add('open')
 }
 document.getElementById('eC').addEventListener('click', () => emB.classList.remove('open'));
-document.getElementById('eS').addEventListener('click', () => {
+document.getElementById('eS').addEventListener('click', async () => {
   const w = W.find(x => x.id === eId);
   if (w) {
-    w.title = document.getElementById('eT').value; w.idx = document.getElementById('eI').value;
-    renderAW(); renderAll(); toast('Updated')
-  } emB.classList.remove('open')
+    w.title = document.getElementById('eT').value;
+    w.idx = document.getElementById('eI').value;
+    await saveWorksToAPI();
+    renderAW(); renderAll(); toast('Updated');
+  }
+  emB.classList.remove('open');
 });
 function addW() {
   const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
   i.addEventListener('change', e => {
-    const f = e.target.files[0]; if (!f) return; const r = new FileReader();
-    r.onload = () => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = async () => {
       const nid = W.length ? Math.max(...W.map(w => w.id)) + 1 : 0;
       W.push({ id: nid, src: r.result, title: 'Untitled', idx: String(W.length + 1).padStart(3, '0'), visible: true });
-      renderAW(); renderAll(); toast('Added')
-    }; r.readAsDataURL(f)
-  }); i.click()
+      window.W = W;
+      await saveWorksToAPI();
+      renderAW(); renderAll(); toast('Added');
+    };
+    r.readAsDataURL(f);
+  });
+  i.click();
 }
 
-document.getElementById('sSv').addEventListener('click', () => {
+document.getElementById('sSv').addEventListener('click', async () => {
   const n = document.getElementById('sN').value;
   document.getElementById('hT').textContent = n; document.getElementById('nLogo').textContent = n;
   document.getElementById('hS').innerHTML = document.getElementById('sS').value.replace(/·/g, '&middot;');
@@ -306,7 +382,25 @@ document.getElementById('sSv').addEventListener('click', () => {
     window.shaderMat.uniforms.uBgColor.value.set(bg);
     window.shaderMat.uniforms.uLightColor.value.set(orbC);
   }
-  toast('Settings saved')
+  // Persist settings to backend
+  try {
+    await fetch(`${API_BASE}/api/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        artistName: n,
+        subtitle: document.getElementById('sS').value,
+        aboutHeading: document.getElementById('sAH').value,
+        aboutText: document.getElementById('sAT').value,
+        instagramUrl: document.getElementById('sI').value,
+        colors: { bg, fg, accent: ac, orb: orbC },
+        noise
+      })
+    });
+  } catch (err) {
+    console.error('Failed to save settings:', err);
+  }
+  toast('Settings saved');
 });
 ['B', 'F', 'A', 'O'].forEach(k => {
   const p = document.getElementById('c' + k), t = document.getElementById('c' + k + 't');
@@ -411,19 +505,19 @@ window.addEventListener('scroll', () => {
     float r=length(q);
     float n=fbm(vec3(q*1.15,t));
 
-    float contour = 0.60
+    float contour = 0.55
       + sin(a+0.55)*0.11
       + cos(a*2.25-0.8)*0.08
       + sin(a*4.8+t*0.35)*0.04
-      + n*0.18;
+      + n*0.25;
 
     float mask = smoothstep(contour+0.22, contour-0.015, r);
-    float halo = smoothstep(contour+0.52, contour+0.02, r) * 0.38;
+    float halo = smoothstep(contour+0.52, contour+0.02, r) * 0.45;
 
     vec3 bg     = uBgColor;
     vec3 light  = uLightColor;
-    vec3 silver = light * 0.8;
-    vec3 dark   = mix(bg, light, 0.25);
+    vec3 silver = light * 1.2;
+    vec3 dark   = mix(bg, light, 0.15);
     vec3 shadow = mix(bg, light, 0.1);
 
     float topGlow = smoothstep(0.72,-0.76,q.y + q.x*0.25 + n*0.35);
@@ -431,11 +525,19 @@ window.addEventListener('scroll', () => {
     float lowShad = smoothstep(-0.15,1.05,-q.x*0.48 + q.y*0.82 + n*0.25);
 
     vec3 orb = mix(dark, silver, sideMix);
-    orb = mix(orb, light, topGlow*.86);
+    orb = mix(orb, light, topGlow*.95);
     orb = mix(orb, shadow, lowShad*.48);
+    
+    // Add strong bright core
+    float core = smoothstep(0.4, 0.0, r);
+    orb += vec3(0.5) * core;
+
+    // Add deep vortex at mouse
+    float vortex = smoothstep(0.01, 0.25, md);
+    orb = mix(vec3(0.0), orb, vortex * 0.9 + 0.1);
 
     vec3 final = mix(bg, orb, mask);
-    final += vec3(0.18) * halo;
+    final += vec3(0.22) * halo;
 
     float grain = fract(sin(dot(uv + fract(uTime*.55), vec2(127.1,311.7)))*43758.5453);
     final += (grain-.5)*uNoiseVal;
@@ -484,12 +586,15 @@ window.addEventListener('scroll', () => {
     renderer.render(scene, camera);
   })();
 
-  /* ─── Scroll darkening (max 0.94) ──────────────────────── */
+  /* ─── Scroll darkening and Parallax ──────────────────────── */
   const darkEl = document.getElementById('gDark');
   let rafPending = false;
   function updateDark() {
     const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
     darkEl.style.opacity = (Math.min(scrollY / max, 1) * 0.94).toFixed(3);
+
+    // Parallax the background container
+    container.style.transform = `translateY(${scrollY * -0.25}px)`;
     rafPending = false;
   }
   window.addEventListener('scroll', () => {

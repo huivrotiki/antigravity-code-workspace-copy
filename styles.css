@@ -5,7 +5,7 @@
   --fg: #e8e4df;
   --muted: #6b6560;
   --accent: #c4b5a4;
-  --serif: 'Cormorant Garamond', Georgia, serif;
+  --serif: 'Cormorant Garamond', georgia, serif;
   --sans: 'Syne', sans-serif
 }
 
@@ -93,15 +93,15 @@ body {
 .cur-r {
   width: 40px;
   height: 40px;
-  border: 1px solid rgba(200, 192, 184, .25);
+  border: 1px solid rgb(200, 192, 184, .25);
   transition: width .4s, height .4s, border-color .3s
 }
 
 .cur-r.big {
   width: 80px;
   height: 80px;
-  border-color: rgba(255, 255, 255, 0.5);
-  background: rgba(255, 255, 255, 0.05);
+  border-color: rgb(255, 255, 255, 0.5);
+  background: rgb(255, 255, 255, 0.05);
   border-width: 1.5px;
 }
 
@@ -156,7 +156,7 @@ nav.scrolled {
   font-size: 10px;
   letter-spacing: 3px;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, .45);
+  color: rgb(255, 255, 255, .45);
   text-decoration: none;
   transition: color .4s;
   position: relative
@@ -204,13 +204,19 @@ nav.scrolled {
   mix-blend-mode: difference;
   color: #fff;
   white-space: nowrap;
+  transform: translateY(30px) scaleX(2.5);
 }
 
-@media(max-width: 768px) {
+@media(width <=768px) {
   .hero h1 {
     white-space: normal;
-    word-break: break-word;
-    letter-spacing: 8px !important;
+    word-break: normal;
+    overflow-wrap: break-word;
+    letter-spacing: 6px !important;
+    transform: translateY(30px);
+    animation: fadeUp 1.4s cubic-bezier(.4, 0, .2, 1) .6s forwards;
+    font-size: clamp(18px, 6vw, 36px);
+    max-width: 90vw;
   }
 }
 
@@ -252,10 +258,6 @@ nav.scrolled {
   }
 }
 
-.hero h1 {
-  transform: translateY(30px) scaleX(2.5);
-}
-
 .hero p,
 .hero .scroll-label {
   transform: translateY(30px);
@@ -289,7 +291,7 @@ nav.scrolled {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin-top: 0px;
+  margin-top: 0;
   padding-bottom: 40px;
   opacity: .3;
 }
@@ -503,7 +505,7 @@ nav.scrolled {
 .vi-in {
   opacity: 1;
   transform: scale(1);
-  filter: blur(0px) brightness(1);
+  filter: blur(0) brightness(1);
   clip-path: circle(150% at 50% 50%);
   transition: opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1), filter 0.7s cubic-bezier(0.16, 1, 0.3, 1), clip-path 0.9s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -816,7 +818,7 @@ footer span {
 .af input,
 .af textarea {
   width: 100%;
-  background: rgba(255, 255, 255, .02);
+  background: rgb(255, 255, 255, .02);
   border: 1px solid #181818;
   color: var(--fg);
   font-family: var(--serif);
@@ -868,7 +870,7 @@ footer span {
 
 .acp input[type="text"] {
   flex: 1;
-  background: rgba(255, 255, 255, .02);
+  background: rgb(255, 255, 255, .02);
   border: 1px solid #1a1a1a;
   color: var(--fg);
   font-family: monospace;
@@ -889,13 +891,13 @@ footer span {
 }
 
 .btn-s {
-  background: rgba(196, 181, 164, .06);
+  background: rgb(196, 181, 164, .06);
   border: 1px solid var(--accent);
   color: var(--accent)
 }
 
 .btn-s:hover {
-  background: rgba(196, 181, 164, .15)
+  background: rgb(196, 181, 164, .15)
 }
 
 .btn-g {
@@ -1015,7 +1017,7 @@ footer span {
   position: fixed;
   inset: 0;
   z-index: 9600;
-  background: rgba(0, 0, 0, .85);
+  background: rgb(0, 0, 0, .85);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1077,7 +1079,7 @@ footer span {
   transform: translateY(0)
 }
 
-@media(max-width:768px) {
+@media(width <=768px) {
   nav {
     padding: 15px;
     flex-wrap: wrap;
@@ -1150,8 +1152,13 @@ footer span {
 
 /* ── Neverland-style scroll reveal ── */
 .ns-reveal {
+  --scroll-y: 0px;
+  --scroll-x: 0px;
+  --scroll-r: 0deg;
+
   opacity: 0;
   filter: blur(12px);
+  transform: translate3d(calc(var(--sx, 0px) + var(--scroll-x)), calc(56px + var(--scroll-y)), 0) scale(0.95);
   transition: opacity 1.2s cubic-bezier(.16, 1, .3, 1), filter 1.2s cubic-bezier(.16, 1, .3, 1), transform 1.2s cubic-bezier(.16, 1, .3, 1);
   will-change: transform, opacity, filter;
 }
@@ -1159,6 +1166,7 @@ footer span {
 .ns-reveal.in {
   opacity: 1;
   filter: blur(0);
+  transform: translate3d(var(--scroll-x, 0), var(--scroll-y, 0), 0) scale(1);
 }
 
 .sec-label.rv,
@@ -1184,28 +1192,11 @@ footer span {
   --sr: 0deg
 }
 
-.ns-reveal {
-  --scrollY: 0px;
-  --scrollX: 0px;
-  --scrollR: 0deg;
-}
-
-.ns-reveal {
-  transform: translate3d(calc(var(--sx, 0px) + var(--scrollX)), calc(56px + var(--scrollY)), 0) scale(0.95);
-}
-
-.ns-reveal.in {
-  opacity: 1;
-  filter: blur(0);
-  transform: translate3d(var(--scrollX, 0px), var(--scrollY, 0px), 0) scale(1);
-}
-
 .h-track,
 .vgrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  column-gap: 6vw;
-  row-gap: 12vw;
+  gap: 12vw 6vw;
   padding: 0 8vw 160px;
   align-items: start;
 }
@@ -1233,14 +1224,13 @@ footer span {
   height: 100%;
   object-fit: cover;
   filter: grayscale(0.2) contrast(1.1);
-  -webkit-transition: filter 0.8s ease, -webkit-transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: filter 0.8s ease, -webkit-transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
   transition: filter 0.8s ease, transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .h-card:hover .h-card-inner img,
 .v-item:hover img {
   filter: grayscale(0) contrast(1.2);
-  -webkit-transform: scale(1.03);
   transform: scale(1.03);
 }
 
@@ -1299,11 +1289,10 @@ footer span {
   width: 100%;
   height: 1px;
   background: var(--accent);
-  -webkit-animation: strike 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   animation: strike 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-@-webkit-keyframes strike {
+@keyframes strike {
   0% {
     width: 0%;
   }
@@ -1326,32 +1315,20 @@ footer span {
 
 /* ── Neverland Space Animations ── */
 .h-card-inner img {
-  -webkit-transition: -webkit-transform 0.8s cubic-bezier(0.16, 1, 0.3, 1), filter 0.8s ease;
   transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1), filter 0.8s ease;
   will-change: transform;
 }
 
 .h-card-inner:hover img {
-  -webkit-transform: scale(1.05);
   transform: scale(1.05);
   filter: brightness(1.1);
 }
 
 
 
-@keyframes strike {
-  0% {
-    width: 0%;
-  }
-
-  100% {
-    width: 100%;
-  }
-}
 
 
-
-@media (max-width: 980px) {
+@media (width <=980px) {
 
   .h-track,
   .vgrid {

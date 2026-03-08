@@ -13,6 +13,7 @@
 <body class="">
   <div id="neon-bg"></div>
   <div class="g-dark" id="gDark"></div>
+  <canvas id="neon-orb" class="neon-orb" width="500" height="500"></canvas>
   <div class="g-grain"></div>
   <div class="loader" id="loader"><span class="l-name">cyberbabyangll</span>
     <div class="l-bar">
@@ -23,7 +24,7 @@
   <div class="cur cur-r" id="cr"></div>
 
   <!-- NAV — no admin button, clean for visitors -->
-  <nav>
+  <nav id="mainNav">
     <a href="#" class="n-logo" id="nLogo">cyberbabyangll</a>
     <ul class="n-r">
       <li><a href="#works">Works</a></li>
@@ -43,7 +44,7 @@
     <div class="h-track" id="hTrack"></div>
   </section>
 
-
+  <div class="vgrid" id="vGrid"></div>
 
   <div class="viewer" id="viewer">
     <button class="v-ui v-x" id="vX">Close</button>
@@ -137,14 +138,7 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="data/works_data.js"></script>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-
-
-
-
-  <script src="main.js"></script>
+  <script type="module" src="main.js"></script>
 </body>
 
 </html>
