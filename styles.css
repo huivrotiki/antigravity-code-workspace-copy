@@ -216,15 +216,15 @@ nav.scrolled {
   font-family: var(--sans);
   font-size: clamp(20px, 5vw, 60px);
   font-weight: 900;
-  letter-spacing: clamp(16px, 3vw, 32px);
+  letter-spacing: clamp(3px, 0.6vw, 8px);
   text-transform: uppercase;
   opacity: 0;
-  animation: fadeUpStretch 1.4s cubic-bezier(.4, 0, .2, 1) .6s forwards;
+  animation: fadeUp 1.4s cubic-bezier(.4, 0, .2, 1) .6s forwards;
   text-align: center;
   mix-blend-mode: difference;
   color: #fff;
   white-space: nowrap;
-  transform: translateY(30px) scaleX(2.5);
+  transform: translateY(30px);
 }
 
 @media(width <=768px) {
@@ -264,12 +264,7 @@ nav.scrolled {
   mix-blend-mode: difference;
 }
 
-@keyframes fadeUpStretch {
-  to {
-    opacity: 1;
-    transform: translateY(0) scaleX(2.5);
-  }
-}
+/* fadeUpStretch removed — hero h1 now uses standard fadeUp */
 
 @keyframes fadeUp {
   to {

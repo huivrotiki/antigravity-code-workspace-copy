@@ -168,37 +168,36 @@ function renderAll() {
 // DO NOT call renderAll() synchronously — it's called by loadWorks() after API data arrives.
 
 function initDiagonalScroll() {
-  // Kill previous ScrollTrigger instances to avoid duplicates on re-render
   ScrollTrigger.getAll().forEach(st => st.kill());
 
-  // Animate each card in the horizontal track
+  // Cards slide in from diagonal — strong offset + rotation for cinematic feel
   document.querySelectorAll('.h-card').forEach((card) => {
     const side = card.dataset.side === 'left' ? -1 : 1;
-    gsap.set(card, { opacity: 0, x: side * 120, y: 60, rotation: side * 3 });
+    gsap.set(card, { opacity: 0, x: side * 200, y: 100, rotation: side * 6, scale: 0.9 });
     gsap.to(card, {
-      opacity: 1, x: 0, y: 0, rotation: 0,
-      ease: 'power2.out',
+      opacity: 1, x: 0, y: 0, rotation: 0, scale: 1,
+      ease: 'power3.out',
       scrollTrigger: {
         trigger: card,
-        start: 'top 90%',
-        end: 'top 40%',
-        scrub: 1
+        start: 'top 95%',
+        end: 'top 35%',
+        scrub: 1.2
       }
     });
   });
 
-  // Animate vertical grid items with diagonal entry
+  // Vertical grid items — softer diagonal entry
   document.querySelectorAll('.v-item').forEach((item) => {
     const side = item.dataset.side === 'left' ? -1 : 1;
-    gsap.set(item, { opacity: 0, x: side * 80, y: 40 });
+    gsap.set(item, { opacity: 0, x: side * 140, y: 60, rotation: side * 3 });
     gsap.to(item, {
-      opacity: 1, x: 0, y: 0,
-      ease: 'power2.out',
+      opacity: 1, x: 0, y: 0, rotation: 0,
+      ease: 'power3.out',
       scrollTrigger: {
         trigger: item,
-        start: 'top 92%',
-        end: 'top 50%',
-        scrub: 0.8
+        start: 'top 95%',
+        end: 'top 40%',
+        scrub: 1
       }
     });
   });
