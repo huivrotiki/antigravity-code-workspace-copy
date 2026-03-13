@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { fetchWorks, insertWork, updateWork, deleteWork, fetchSettings, saveSettings } from './supabase.js';
 gsap.registerPlugin(ScrollTrigger);
 
 window.W = [];
@@ -8,41 +9,22 @@ window.vIdx = 0;
 window.vBusy = false;
 let W = window.W, vIdx = window.vIdx, vBusy = window.vBusy;
 
-const API_BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_BASE_URL) || '';
-
 async function loadWorks() {
   try {
-    const res = await fetch(`${API_BASE}/api/works`);
-    if (res.ok) {
-      const data = await res.json();
-      window.W = data;
-      W = window.W;
-      renderAll();
-      renderAW();
-    }
+    const data = await fetchWorks();
+    window.W = data;
+    W = window.W;
+    renderAll();
+    renderAW();
   } catch (err) {
     console.error("Failed to load works:", err);
   }
 }
 
-async function saveWorksToAPI() {
-  try {
-    await fetch(`${API_BASE}/api/works`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(W)
-    });
-  } catch (err) {
-    console.error('Failed to save works:', err);
-  }
-}
-
 async function loadSettings() {
   try {
-    const res = await fetch(`${API_BASE}/api/settings`);
-    if (res.ok) {
-      const s = await res.json();
-      // Apply loaded settings to DOM
+    const s = await fetchSettings();
+    if (s) {
       document.getElementById('sN').value = s.artistName || '';
       document.getElementById('sS').value = s.subtitle || '';
       document.getElementById('sAH').value = s.aboutHeading || '';
@@ -64,9 +46,37 @@ async function loadSettings() {
         document.getElementById('cN').value = s.noise;
         document.getElementById('cNt').textContent = s.noise;
       }
+      // Apply loaded settings to the visible page (mirrors save handler)
+      applySettings(s);
     }
   } catch (err) {
     console.error('Failed to load settings:', err);
+  }
+}
+
+function applySettings(s) {
+  if (s.artistName) {
+    document.getElementById('hT').textContent = s.artistName;
+    document.getElementById('nLogo').textContent = s.artistName;
+    document.getElementById('ftC').textContent = `\u00A9 ${s.artistName} ${new Date().getFullYear()}`;
+  }
+  if (s.subtitle) document.getElementById('hS').innerHTML = s.subtitle.replace(/·/g, '&middot;');
+  if (s.aboutHeading) document.getElementById('aH').innerHTML = s.aboutHeading.replace(/\n/g, '<br>');
+  if (s.aboutText) document.getElementById('aT').textContent = s.aboutText;
+  if (s.instagramUrl) document.getElementById('cL').href = s.instagramUrl;
+  if (s.colors) {
+    const { bg, fg, accent, orb } = s.colors;
+    if (bg) { document.documentElement.style.setProperty('--bg', bg); document.body.style.background = bg; }
+    if (fg) document.documentElement.style.setProperty('--fg', fg);
+    if (accent) document.documentElement.style.setProperty('--accent', accent);
+    const applyShader = () => {
+      if (!window.shaderMat) return false;
+      if (s.noise !== undefined) window.shaderMat.uniforms.uNoiseVal.value = s.noise;
+      if (bg) window.shaderMat.uniforms.uBgColor.value.set(bg);
+      if (orb) window.shaderMat.uniforms.uLightColor.value.set(orb);
+      return true;
+    };
+    if (!applyShader()) setTimeout(applyShader, 500);
   }
 }
 
@@ -170,34 +180,47 @@ function renderAll() {
 function initDiagonalScroll() {
   ScrollTrigger.getAll().forEach(st => st.kill());
 
-  // Cards slide in from diagonal — strong offset + rotation for cinematic feel
-  document.querySelectorAll('.h-card').forEach((card) => {
+  // Asymmetric diagonal scroll — staggered parallax with varying depth per card
+  document.querySelectorAll('.h-card').forEach((card, i) => {
     const side = card.dataset.side === 'left' ? -1 : 1;
-    gsap.set(card, { opacity: 0, x: side * 200, y: 100, rotation: side * 6, scale: 0.9 });
+    const depth = 0.8 + (i % 3) * 0.3; // vary intensity per card
+    gsap.set(card, { opacity: 0, x: side * 220 * depth, y: 120 * depth, rotation: side * (4 + i % 3 * 2), scale: 0.85 });
     gsap.to(card, {
       opacity: 1, x: 0, y: 0, rotation: 0, scale: 1,
       ease: 'power3.out',
       scrollTrigger: {
         trigger: card,
-        start: 'top 95%',
-        end: 'top 35%',
-        scrub: 1.2
+        start: 'top 98%',
+        end: 'top 30%',
+        scrub: 0.8 + (i % 3) * 0.5
+      }
+    });
+    // Subtle continuous parallax drift while in view
+    gsap.to(card, {
+      y: side * -30 * depth,
+      ease: 'none',
+      scrollTrigger: {
+        trigger: card,
+        start: 'top bottom',
+        end: 'bottom top',
+        scrub: true
       }
     });
   });
 
-  // Vertical grid items — softer diagonal entry
-  document.querySelectorAll('.v-item').forEach((item) => {
+  // Vertical grid — asymmetric entry with stagger
+  document.querySelectorAll('.v-item').forEach((item, i) => {
     const side = item.dataset.side === 'left' ? -1 : 1;
-    gsap.set(item, { opacity: 0, x: side * 140, y: 60, rotation: side * 3 });
+    const depth = 0.7 + (i % 4) * 0.2;
+    gsap.set(item, { opacity: 0, x: side * 160 * depth, y: 80 * depth, rotation: side * (2 + i % 2 * 2) });
     gsap.to(item, {
       opacity: 1, x: 0, y: 0, rotation: 0,
       ease: 'power3.out',
       scrollTrigger: {
         trigger: item,
-        start: 'top 95%',
-        end: 'top 40%',
-        scrub: 1
+        start: 'top 96%',
+        end: 'top 35%',
+        scrub: 0.6 + (i % 3) * 0.4
       }
     });
   });
@@ -361,20 +384,20 @@ function renderAW() {
   const a = document.createElement('div'); a.className = 'awa';
   a.innerHTML = '<span class="pl">+</span><span>Add Work</span>';
   a.addEventListener('click', addW); g.appendChild(a);
-  g.querySelectorAll('.we').forEach(b => b.addEventListener('click', () => openE(+b.dataset.id)));
+  g.querySelectorAll('.we').forEach(b => b.addEventListener('click', () => openE(b.dataset.id)));
   g.querySelectorAll('.wt').forEach(b => b.addEventListener('click', async () => {
-    const w = W.find(x => x.id === +b.dataset.id);
+    const w = W.find(x => x.id === b.dataset.id);
     if (w) {
       w.visible = !w.visible;
-      await saveWorksToAPI();
       renderAW(); renderAll(); toast(w.visible ? 'Shown' : 'Hidden');
     }
   }));
   g.querySelectorAll('.wd').forEach(b => b.addEventListener('click', async () => {
     if (confirm('Delete?')) {
-      W = W.filter(x => x.id !== +b.dataset.id);
+      const wid = b.dataset.id;
+      try { await deleteWork(wid); } catch (e) { console.error(e); }
+      W = W.filter(x => x.id !== wid);
       window.W = W;
-      await saveWorksToAPI();
       renderAW(); renderAll(); toast('Deleted');
     }
   }));
@@ -382,7 +405,9 @@ function renderAW() {
 let eId = null; const emB = document.getElementById('emB');
 function openE(id) {
   eId = id; const w = W.find(x => x.id === id); if (!w) return;
-  document.getElementById('eT').value = w.title; document.getElementById('eI').value = w.idx; emB.classList.add('open')
+  document.getElementById('eT').value = w.title; document.getElementById('eI').value = w.idx;
+  document.getElementById('eSr').value = w.series || '';
+  emB.classList.add('open')
 }
 document.getElementById('eC').addEventListener('click', () => emB.classList.remove('open'));
 document.getElementById('eS').addEventListener('click', async () => {
@@ -390,7 +415,8 @@ document.getElementById('eS').addEventListener('click', async () => {
   if (w) {
     w.title = document.getElementById('eT').value;
     w.idx = document.getElementById('eI').value;
-    await saveWorksToAPI();
+    w.series = document.getElementById('eSr').value;
+    await updateWork(eId, { title: w.title, idx: w.idx, series: w.series });
     renderAW(); renderAll(); toast('Updated');
   }
   emB.classList.remove('open');
@@ -401,10 +427,10 @@ function addW() {
     const f = e.target.files[0]; if (!f) return;
     const r = new FileReader();
     r.onload = async () => {
-      const nid = W.length ? Math.max(...W.map(w => w.id)) + 1 : 0;
-      W.push({ id: nid, src: r.result, title: 'Untitled', idx: String(W.length + 1).padStart(3, '0'), visible: true });
+      const newWork = { src: r.result, title: 'Untitled', idx: String(W.length + 1).padStart(3, '0'), series: '' };
+      const saved = await insertWork(newWork);
+      W.push({ ...saved, visible: true });
       window.W = W;
-      await saveWorksToAPI();
       renderAW(); renderAll(); toast('Added');
     };
     r.readAsDataURL(f);
@@ -413,43 +439,28 @@ function addW() {
 }
 
 document.getElementById('sSv').addEventListener('click', async () => {
-  const n = document.getElementById('sN').value;
-  document.getElementById('hT').textContent = n; document.getElementById('nLogo').textContent = n;
-  document.getElementById('hS').innerHTML = document.getElementById('sS').value.replace(/·/g, '&middot;');
-  document.getElementById('aH').innerHTML = document.getElementById('sAH').value.replace(/\n/g, '<br>');
-  document.getElementById('aT').textContent = document.getElementById('sAT').value;
-  document.getElementById('cL').href = document.getElementById('sI').value;
-  const bg = document.getElementById('cBt').value, fg = document.getElementById('cFt').value, ac = document.getElementById('cAt').value;
-  const orbC = document.getElementById('cOt').value;
-  const noise = parseFloat(document.getElementById('cN').value);
-  document.documentElement.style.setProperty('--bg', bg);
-  document.documentElement.style.setProperty('--fg', fg);
-  document.documentElement.style.setProperty('--accent', ac);
-  document.body.style.background = bg;
-  if (window.shaderMat) {
-    window.shaderMat.uniforms.uNoiseVal.value = noise;
-    window.shaderMat.uniforms.uBgColor.value.set(bg);
-    window.shaderMat.uniforms.uLightColor.value.set(orbC);
-  }
-  // Persist settings to backend
+  const settings = {
+    artistName: document.getElementById('sN').value,
+    subtitle: document.getElementById('sS').value,
+    aboutHeading: document.getElementById('sAH').value,
+    aboutText: document.getElementById('sAT').value,
+    instagramUrl: document.getElementById('sI').value,
+    colors: {
+      bg: document.getElementById('cBt').value,
+      fg: document.getElementById('cFt').value,
+      accent: document.getElementById('cAt').value,
+      orb: document.getElementById('cOt').value
+    },
+    noise: parseFloat(document.getElementById('cN').value)
+  };
+  applySettings(settings);
   try {
-    await fetch(`${API_BASE}/api/settings`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        artistName: n,
-        subtitle: document.getElementById('sS').value,
-        aboutHeading: document.getElementById('sAH').value,
-        aboutText: document.getElementById('sAT').value,
-        instagramUrl: document.getElementById('sI').value,
-        colors: { bg, fg, accent: ac, orb: orbC },
-        noise
-      })
-    });
+    await saveSettings(settings);
+    toast('Settings saved');
   } catch (err) {
     console.error('Failed to save settings:', err);
+    toast('Save failed — check console');
   }
-  toast('Settings saved');
 });
 ['B', 'F', 'A', 'O'].forEach(k => {
   const p = document.getElementById('c' + k), t = document.getElementById('c' + k + 't');
