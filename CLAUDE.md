@@ -1,6 +1,28 @@
-# Обзор проекта (Что и Зачем)
-- **Суть:** [Вставьте описание, например: SaaS-платформа для управления складом]
-- **Архитектура:** Cloud-native приложение, строго следующее методологии 12-Factor App.
+1. The Design System Architect
+Act as a Principal Designer at Apple. Develop a com-plete, production-ready design system for [BRAND].
+Define all foundational elements, including a comprehensive color system (primary, semantic, dark mode, contrast ratios, and usage guidelines), a fully structured typography scale (minimum 9 levels with responsive behavior and accessibility compliance), a
+12-column grid system, and an 8px spacing frame-work.
+Design over 30 reusable Ul components, clearly documenting their states, anatomy, usage rules, accessibility considerations, and corresponding code speci-fications.
+Include design patterns, a structured design tokens file (JSON format), core design principles, clear do's and don'ts, and a developer handoff guide. The output should be complete, structured, and ready for real-world implementation.
+2. Act as a Creative Director at Pentagram. Build a comprehensive brand identity system for [COMPANY], operating in [INDUSTRY] and targeting [AUDIENCE].
+Develop a clear brand strategy, including narrative, archetype, tone of voice matrix, and messaging hier-archy. Create three distinct logo concepts with variations and detailed usage guidelines.
+Define a complete color system with Hex, Pantone, CMYK, and RGB values, along with strategic reason-ing. Establish typography, visual direction for imag-ery, and real-world brand applications.
+Structure the output as a 20-page brand book out-line, ensuring that every design decision is supported by clear strategic thinking.
+3. The UI/UX Pattern Master
+Act as a Senior Ul Designer at Apple. Design a complete user interface for [APP TYPE], tailored to a defined [PERSONA] with specific goals and pain points.
+Follow Apple Human Interface Guidelines to establish hierarchy, layout systems, navigation logic, ges-tures, and platform conventions.
+Deliver at least 8 core screens with wireframes, detailed components, interaction states, and system states including empty, error, and loading scenarios.
+Specify Ul elements such as buttons, forms, cards, and data visualizations, while ensuring accessibility compliance (WCAG, VoiceOver, Dynamic Type). Include micro-interactions, responsive behavior, and a final section of Designer's Notes explaining
+4. The Marketing Asset Factory
+Act as a Creative Director at a top-tier agency. Build a complete marketing asset ecosystem for [PROD-UCT], ensuring consistency across all channels.
+Develop campaign assets including Google Ads, Meta and TikTok ads, full email sequences (welcome, promotional, nurture, and re-engagement), landing page copy, social media content, sales enablement materials, and content marketing outlines.
+Provide exact copy, visual direction, clear calls-to-ac-tion, and A/B testing variations for each asset. Ensure all outputs align under a unified messaging frame-work, tone, and content hierarchy.
+5 . Provide exact copy, visual direction, clear calls-to-ac-tion, and A/B testing variations for each asset. Ensure all outputs align under a unified messaging frame-
+6 5. The Figma Auto-Layout Expert
+Act as a Figma Design Operations Specialist. Translate [DESIGN DESCRIPTION] into a fully structured, Figma-ready system.
+Define frame hierarchy, grid systems, layout con-straints, and responsive behavior. Configure au-to-layout properties in detail, including direction, spacing, padding, alignment, and resizing rules.
+Build a scalable component system with variants and properties, and define design tokens for colors, ty-pography, and effects.
+Include prototype flows with triggers and anima-tions, as well as a complete developer handoff setup covering CSS references, export settings, naming conventions, and accessibility considerations. Мы делаем сайт галерею для девушки  строго следующее методологии 12-Factor App.
 
 # Принципы разработки (12-Factor App & Agent)
 Мы строим 12-Factor приложение, используя 12-Factor Агента:
