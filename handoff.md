@@ -1,77 +1,69 @@
-# Отчет о сессии (Handoff) — 2026-03-14
+# Отчет о сессии (Handoff) — 2026-03-14 (сессия #2)
 
-**Коммит:** `3e24515` — feat: gallery redesign — diagonal layout, 3D viewer, grain overlay, sound system
-**Сайт LIVE:** https://cyberbabyangll.vercel.app
+**Последний коммит:** `6bdb8e6` — fix: mobile title max size, nav centered links, disable SSO protection
+**Сайт LIVE:** https://cyberbaby.vercel.app
+**Проект Vercel:** `cyberbabyangll` (алиас `cyberbaby.vercel.app` сохранён)
+**Формат коммитов:** `cyberbaby claude last edit #N` (следующий: #2)
 
 ---
 
-## Что изменилось
+## Что изменилось (эта сессия)
 
 | Файл | Суть |
 |------|------|
-| `styles.css` | Полная переделка: float-based staggered gallery (6-item zigzag nth-child), viewer с opacity fade вместо clip-path wave, grain overlay z-9998 поверх всего, шрифты Bebas Neue / Space Grotesk / Playfair Display, sound toggle, убраны мёртвые exhibition стили |
-| `main.js` | Единый `renderAll()` → `.g-item`, viewer с 3D depth transitions (translateZ), mouse parallax, dblclick fullscreen, swipe, ambient sound система, admin кнопки (resetBW, randomColors, fontSelect, uploadSound), `compressImage()` WebP, artwork naming, logo scroll-to-top, orb blur на скролле |
-| `index.html` | Новая `<section class="gallery-wrap">`, кнопка soundToggle, admin: font selectors + Reset B&W + Random Colors + Upload Sound |
+| `styles.css:234-251` | Мобильный титл: `font-size: clamp(20px, 7.5vw, 36px)` — максимально крупный без переноса. `@media(<=380px)`: `clamp(14px, 5.6vw, 22px)` |
+| `styles.css:883-902` | Мобильный навбар: `.n-logo { display: none }`, `.n-r { justify-content: center; width: 100% }` — Works/About/Contact по центру |
+| Supabase `settings` (id=1) | Сброшены цвета орба на B&W: `bg:#060606, fg:#e8e4df, accent:#c4b5a4, orb:#e8e4df` |
+| Vercel API | `ssoProtection: null` — SSO-защита отключена, сайт публичный |
+| Vercel API | Проект переименован `competent-fermi` → `cyberbabyangll` |
 
 ---
 
 ## Почему принято такое решение
-- neverlandspace.com использует float + nth-child для staggered layout — мы адаптировали с GSAP
-- clip-path circle(0%→150%) заменён на opacity fade — визуально современнее
-- Grain overlay через SVG feTurbulence + CSS animation steps — производительнее canvas
+- Титл `7.5vw` = ~28px на 375px экране — это максимум для "CYBERBABYANGLL" (14 символов + letter-spacing) без переноса строки
+- Навбар на моб: лого дублирует hero title, убрано для чистоты. Три ссылки по центру — минималистично
+- `ssoProtection` (не `vercelAuthentication`) — правильное поле для Vercel v9 API. Предыдущая сессия пробовала `vercelAuthentication` и получала ошибку
+- `cyberbaby.vercel.app` остался как алиас даже после переименования проекта — Vercel сохраняет старые алиасы
 
 ---
 
 ## Что решили НЕ менять
-- Three.js шейдер орба — стабилен, не трогали
-- `supabase.js` data layer — работает корректно
-- `server.js` — мёртвый, не удаляли
+- Hamburger menu — пользователь явно отказался, предпочёл симметричные ссылки по центру
+- Three.js шейдер орба — стабилен
+- `supabase.js` data layer — без изменений
+- Десктопная версия — только мобильные правки
 
 ---
 
 ## Тесты
-- `npm run build` — OK (797 KB JS, 15.25 KB CSS)
-- Preview: desktop, mobile 375x812, tablet 768x1024 — без ошибок
-- Vercel deploy — OK, сайт живой
+- `npx vercel --prod` — деплой OK, READY
+- Суррогатный deploy hook — CANCELED (Free tier отменяет дублирующие деплои)
+- `git push` → `6bdb8e6` — запушен в `main`
 
 ---
 
 ## Журнал несоответствий / Подводные камни
-1. С 2 работами в БД zigzag-паттерн слабо виден — нужно 4-6+ работ
-2. `localStorage` для ambient sound — лимит ~5MB, большие файлы не влезут
-3. Font color admin применяет inline style к hero h1 — при сбросе настроек останется
-4. THREE.Clock deprecated — Three.js v0.183 рекомендует Timer
-5. Dependabot alert (1 high) на GitHub — не исследовано
-6. Base64 в `image` колонке Supabase — рассмотреть Storage при масштабировании
+1. Deploy hooks на Free tier ненадёжны — деплои CANCELED. Использовать `npx vercel --prod` для гарантированного деплоя
+2. `cyberbaby` как имя проекта занято глобально — использован `cyberbabyangll`, но алиас `cyberbaby.vercel.app` работает
+3. Dependabot alert (1 high) на GitHub — не исследовано
+4. THREE.Clock deprecated — v0.183 рекомендует Timer
+5. Base64 в `image` колонке — рассмотреть Storage при масштабировании
+6. Font color admin применяет inline style к hero h1 — при сбросе настроек останется
 
 ---
 
 ## Как пользоваться
 
-### Сайт
-- **Посетитель:** https://cyberbabyangll.vercel.app
-- **Админ-панель:** тройной клик на © внизу ИЛИ добавить `#secret-admin` к URL
-
-### Админ-панель: новые функции
-- **Reset B&W** — сбросить цвета к стандартному ч/б
-- **Random Colors** — случайная комплементарная палитра
-- **Font selectors** — выбор шрифта заголовков (Syne / Bebas Neue / Space Grotesk) и body (Cormorant / Playfair / Space Grotesk)
-- **Upload Sound** — загрузить ambient-музыку (сохраняется в localStorage)
-- **♪ ON/OFF** — кнопка mute в левом нижнем углу сайта
-
-### Viewer (просмотр картин)
-- Клик → открытие с opacity fade
-- ←/→ или свайп → переключение с 3D depth transition
-- Двойной клик → fullscreen
-- Mouse parallax — картина реагирует на движение мыши
-- Esc → закрыть
+### URL
+- **Посетитель:** https://cyberbaby.vercel.app
+- **Админ-панель:** тройной клик на © внизу ИЛИ `#secret-admin` к URL
 
 ### Разработка
 ```bash
 npm run dev              # localhost:5173
 npm run build            # сборка
-npx vercel --prod        # ручной деплой
-git push origin main     # авто-деплой
+npx vercel --prod        # ручной деплой (надёжнее push)
+git push origin main     # авто-деплой (может CANCEL на free tier)
 ```
 
 ### TODO на будущее
