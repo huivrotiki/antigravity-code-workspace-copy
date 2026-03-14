@@ -22,10 +22,14 @@ html {
 }
 
 body {
-  background: var(--bg);
+  background: transparent;
   color: var(--fg);
   font-family: var(--serif);
   overflow-x: hidden
+}
+
+html {
+  background: var(--bg);
 }
 
 ::selection {
@@ -230,10 +234,19 @@ nav.scrolled {
 @media(width <= 768px) {
   .hero h1 {
     white-space: nowrap;
-    letter-spacing: clamp(1px, 0.8vw, 4px) !important;
-    font-size: clamp(14px, 5.5vw, 28px);
+    letter-spacing: clamp(0px, 0.5vw, 3px) !important;
+    font-size: clamp(11px, 4.8vw, 24px);
     transform: translateY(30px);
     animation: fadeUp 1.4s cubic-bezier(.4, 0, .2, 1) .6s forwards;
+    max-width: 95vw;
+    overflow: hidden;
+  }
+}
+
+@media(width <= 380px) {
+  .hero h1 {
+    font-size: 11px;
+    letter-spacing: 0px !important;
   }
 }
 
@@ -932,15 +945,9 @@ footer span {
   pointer-events: none;
 }
 
-/* Orb darkening — very subtle so orb stays visible */
+/* Orb darkening — DISABLED, orb visible everywhere */
 .g-dark {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.6) 100%);
-  opacity: 0;
-  will-change: opacity;
+  display: none;
 }
 
 /* Grain — on top of EVERYTHING including images and viewer */

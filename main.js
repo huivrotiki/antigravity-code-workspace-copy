@@ -21,6 +21,9 @@ async function loadWorks() {
   }
 }
 
+const DEFAULT_COLORS = { bg: '#060606', fg: '#e8e4df', accent: '#c4b5a4', orb: '#e8e4df' };
+const DEFAULT_NOISE = 0.18;
+
 async function loadSettings() {
   try {
     const s = await fetchSettings();
@@ -30,27 +33,27 @@ async function loadSettings() {
       document.getElementById('sAH').value = s.aboutHeading || '';
       document.getElementById('sAT').value = s.aboutText || '';
       document.getElementById('sI').value = s.instagramUrl || '';
-      if (s.colors) {
-        ['B', 'F', 'A', 'O'].forEach(k => {
-          const map = { B: 'bg', F: 'fg', A: 'accent', O: 'orb' };
-          const val = s.colors[map[k]];
-          if (val) {
-            const p = document.getElementById('c' + k);
-            const t = document.getElementById('c' + k + 't');
-            if (p) p.value = val;
-            if (t) t.value = val;
-          }
-        });
-      }
-      if (s.noise !== undefined) {
-        document.getElementById('cN').value = s.noise;
-        document.getElementById('cNt').textContent = s.noise;
-      }
-      // Apply loaded settings to the visible page (mirrors save handler)
+      // Merge with defaults so missing colors don't leave orb colored
+      s.colors = { ...DEFAULT_COLORS, ...(s.colors || {}) };
+      if (s.noise === undefined) s.noise = DEFAULT_NOISE;
+      ['B', 'F', 'A', 'O'].forEach(k => {
+        const map = { B: 'bg', F: 'fg', A: 'accent', O: 'orb' };
+        const val = s.colors[map[k]];
+        if (val) {
+          const p = document.getElementById('c' + k);
+          const t = document.getElementById('c' + k + 't');
+          if (p) p.value = val;
+          if (t) t.value = val;
+        }
+      });
+      document.getElementById('cN').value = s.noise;
+      document.getElementById('cNt').textContent = s.noise;
       applySettings(s);
     }
   } catch (err) {
     console.error('Failed to load settings:', err);
+    // Apply default B&W even on error
+    applySettings({ colors: DEFAULT_COLORS, noise: DEFAULT_NOISE });
   }
 }
 
@@ -66,7 +69,7 @@ function applySettings(s) {
   if (s.instagramUrl) document.getElementById('cL').href = s.instagramUrl;
   if (s.colors) {
     const { bg, fg, accent, orb } = s.colors;
-    if (bg) { document.documentElement.style.setProperty('--bg', bg); document.body.style.background = bg; }
+    if (bg) { document.documentElement.style.setProperty('--bg', bg); document.querySelector('html').style.background = bg; }
     if (fg) {
       document.documentElement.style.setProperty('--fg', fg);
       // Apply fg to hero title and nav (they use mix-blend-mode: difference with white)
@@ -467,14 +470,26 @@ document.getElementById('sSv').addEventListener('click', async () => {
     toast('Save failed — check console');
   }
 });
-/* Admin: Reset to B&W */
-document.getElementById('resetBW')?.addEventListener('click', () => {
+/* Admin: Reset to B&W — also saves immediately */
+document.getElementById('resetBW')?.addEventListener('click', async () => {
   const bw = { B: '#060606', F: '#e8e4df', A: '#c4b5a4', O: '#e8e4df' };
   Object.entries(bw).forEach(([k, v]) => {
     document.getElementById('c' + k).value = v;
     document.getElementById('c' + k + 't').value = v;
   });
-  toast('Reset to B&W');
+  // Apply + save immediately
+  const settings = {
+    colors: DEFAULT_COLORS,
+    noise: DEFAULT_NOISE,
+    artistName: document.getElementById('sN').value,
+    subtitle: document.getElementById('sS').value,
+    aboutHeading: document.getElementById('sAH').value,
+    aboutText: document.getElementById('sAT').value,
+    instagramUrl: document.getElementById('sI').value,
+  };
+  applySettings(settings);
+  try { await saveSettings(settings); toast('Reset to B&W & saved'); }
+  catch (e) { toast('Reset applied locally'); }
 });
 
 /* Admin: Random complementary colors */
@@ -746,21 +761,19 @@ window.addEventListener('scroll', () => {
     renderer.render(scene, camera);
   })();
 
-  /* ─── Scroll darkening and Parallax ──────────────────────── */
-  const darkEl = document.getElementById('gDark');
+  /* ─── Orb Parallax on scroll — stays visible, subtle blur ──── */
   let rafPending = false;
-  function updateDark() {
+  function updateOrbParallax() {
     const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    darkEl.style.opacity = (Math.min(scrollY / max, 1) * 0.55).toFixed(3);
-
-    // Parallax the background container + add blur on scroll
-    const blurAmt = Math.min(scrollY / max * 8, 8);
-    container.style.transform = `translateY(${scrollY * -0.15}px) scale(${1 + scrollY / max * 0.1})`;
-    container.style.filter = `blur(${blurAmt}px)`;
+    const progress = Math.min(scrollY / max, 1);
+    // Subtle parallax + very light blur — orb always visible
+    const blurAmt = progress * 4;
+    container.style.transform = `translateY(${scrollY * -0.08}px) scale(${1 + progress * 0.05})`;
+    container.style.filter = blurAmt > 0.1 ? `blur(${blurAmt}px)` : 'none';
     rafPending = false;
   }
   window.addEventListener('scroll', () => {
-    if (!rafPending) { rafPending = true; requestAnimationFrame(updateDark); }
+    if (!rafPending) { rafPending = true; requestAnimationFrame(updateOrbParallax); }
   }, { passive: true });
-  updateDark();
+  updateOrbParallax();
 })();
