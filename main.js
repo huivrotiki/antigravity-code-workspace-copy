@@ -67,7 +67,11 @@ function applySettings(s) {
   if (s.colors) {
     const { bg, fg, accent, orb } = s.colors;
     if (bg) { document.documentElement.style.setProperty('--bg', bg); document.body.style.background = bg; }
-    if (fg) document.documentElement.style.setProperty('--fg', fg);
+    if (fg) {
+      document.documentElement.style.setProperty('--fg', fg);
+      // Apply fg to hero title and nav (they use mix-blend-mode: difference with white)
+      document.querySelectorAll('.hero h1, .n-logo').forEach(el => el.style.color = fg);
+    }
     if (accent) document.documentElement.style.setProperty('--accent', accent);
     const applyShader = () => {
       if (!window.shaderMat) return false;
@@ -112,7 +116,7 @@ document.addEventListener('mousemove', e => {
   cr_.style.left = rx - 20 + 'px'; cr_.style.top = ry - 20 + 'px'; requestAnimationFrame(a)
 }();
 function bindC() {
-  document.querySelectorAll('.h-card-inner,.v-item,a,button').forEach(el => {
+  document.querySelectorAll('.g-item,a,button').forEach(el => {
     el.addEventListener('mouseenter', () => cr_.classList.add('big'));
     el.addEventListener('mouseleave', () => cr_.classList.remove('big'))
   })
@@ -129,99 +133,72 @@ document.getElementById('seriesBar').addEventListener('click', e => {
   renderAll();
 });
 
-/* ═══ GALLERY RENDER ═══ */
-const cardSizes = [
-  { w: 'clamp(280px,28vw,420px)', h: 'clamp(350px,38vw,520px)' },
-  { w: 'clamp(220px,22vw,320px)', h: 'clamp(280px,28vw,400px)' },
-  { w: 'clamp(300px,30vw,450px)', h: 'clamp(240px,24vw,350px)' },
-  { w: 'clamp(250px,25vw,380px)', h: 'clamp(340px,34vw,480px)' },
-  { w: 'clamp(200px,20vw,300px)', h: 'clamp(300px,30vw,440px)' },
-];
-
+/* ═══ GALLERY RENDER — single unified gallery ═══ */
 function renderAll() {
   const vis = W.filter(w => w.visible && (activeSeries === 'all' || w.series === activeSeries));
-  const hTrack = document.getElementById('hTrack'); hTrack.innerHTML = '';
-  const hCount = Math.min(vis.length, 5);
-  for (let i = 0; i < hCount; i++) {
-    const w = vis[i], sz = cardSizes[i % cardSizes.length];
-    const card = document.createElement('div'); card.className = 'h-card';
-    card.dataset.side = (i % 2 === 0 ? 'left' : 'right');
-    card.style.width = sz.w; card.style.height = sz.h; card.style.transitionDelay = `${i * 90}ms`;
-    card.innerHTML = `<div class="h-card-inner" data-wid="${w.id}">
-      <img src="${w.src}" alt="${w.title}">
-      <div class="h-title-wrapper">
-        <span class="h-title-main">${w.title}</span>
-        <span class="h-title-sub">${w.idx}</span>
+  const block = document.getElementById('galleryBlock');
+  block.innerHTML = '';
+
+  vis.forEach((w) => {
+    const item = document.createElement('div');
+    item.className = 'g-item';
+    item.innerHTML = `<div class="g-item-img">
+        <img src="${w.src}" alt="${w.title}" loading="lazy">
       </div>
-    </div>`;
-    card.querySelector('.h-card-inner').addEventListener('click', () => openV(w.id));
-    const inner = card.querySelector('.h-card-inner');
-    card.addEventListener('mousemove', e => {
-      const r = card.getBoundingClientRect();
-      const x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
-      inner.style.transform = `rotateY(${x * 8}deg) rotateX(${-y * 8}deg)`;
-    });
-    card.addEventListener('mouseleave', () => { inner.style.transform = '' });
-    hTrack.appendChild(card);
-  }
-  const vGrid = document.getElementById('vGrid'); vGrid.innerHTML = '';
-  for (let i = hCount; i < vis.length; i++) {
-    const w = vis[i]; const item = document.createElement('div'); item.className = 'v-item rv'; item.dataset.side = ((i - hCount) % 2 === 0 ? 'left' : 'right');
-    item.innerHTML = `<img src="${w.src}" alt="${w.title}">
-      <div class="v-label"><span>${w.title}</span><small>${w.idx}</small></div><div class="v-line"></div>`;
-    item.addEventListener('click', () => openV(w.id)); vGrid.appendChild(item);
-  }
-  observeRv();
+      <div class="g-item-info">
+        <div class="g-item-title">${w.title}</div>
+        <div class="g-item-idx">${w.idx}</div>
+      </div>`;
+    item.addEventListener('click', () => openV(w.id));
+    block.appendChild(item);
+  });
+
   bindC();
   initDiagonalScroll();
 }
-// DO NOT call renderAll() synchronously — it's called by loadWorks() after API data arrives.
 
 function initDiagonalScroll() {
   ScrollTrigger.getAll().forEach(st => st.kill());
+  const isMobile = window.innerWidth <= 680;
+  const block = document.getElementById('galleryBlock');
 
-  // Asymmetric diagonal scroll — staggered parallax with varying depth per card
-  document.querySelectorAll('.h-card').forEach((card, i) => {
-    const side = card.dataset.side === 'left' ? -1 : 1;
-    const depth = 0.8 + (i % 3) * 0.3; // vary intensity per card
-    gsap.set(card, { opacity: 0, x: side * 220 * depth, y: 120 * depth, rotation: side * (4 + i % 3 * 2), scale: 0.85 });
-    gsap.to(card, {
-      opacity: 1, x: 0, y: 0, rotation: 0, scale: 1,
-      ease: 'power3.out',
-      scrollTrigger: {
-        trigger: card,
-        start: 'top 98%',
-        end: 'top 30%',
-        scrub: 0.8 + (i % 3) * 0.5
-      }
-    });
-    // Subtle continuous parallax drift while in view
-    gsap.to(card, {
-      y: side * -30 * depth,
-      ease: 'none',
-      scrollTrigger: {
-        trigger: card,
-        start: 'top bottom',
-        end: 'bottom top',
-        scrub: true
-      }
-    });
-  });
+  if (!isMobile) {
+    // Diagonal drift: scroll down → block shifts left (like neverlandspace.com)
+    const shiftAmount = 5;
+    let scTarget = 0, scCurrent = 0;
 
-  // Vertical grid — asymmetric entry with stagger
-  document.querySelectorAll('.v-item').forEach((item, i) => {
-    const side = item.dataset.side === 'left' ? -1 : 1;
-    const depth = 0.7 + (i % 4) * 0.2;
-    gsap.set(item, { opacity: 0, x: side * 160 * depth, y: 80 * depth, rotation: side * (2 + i % 2 * 2) });
+    // Per-item initial X offset based on Y position
+    document.querySelectorAll('.g-item').forEach(item => {
+      const yPos = item.offsetTop - item.offsetHeight;
+      const xOff = Math.round(yPos / shiftAmount);
+      gsap.set(item, { x: xOff });
+    });
+
+    // Container horizontal drift on scroll
+    function updateDrift() {
+      scTarget = Math.round(window.scrollY / -shiftAmount);
+      scCurrent += (scTarget - scCurrent) / 4;
+      block.style.transform = `translate3d(${scCurrent}px, 0, 0)`;
+      requestAnimationFrame(updateDrift);
+    }
+    requestAnimationFrame(updateDrift);
+  }
+
+  // Fade-in on scroll for each item
+  document.querySelectorAll('.g-item').forEach((item, i) => {
+    gsap.set(item, { opacity: 0, y: 60 });
     gsap.to(item, {
-      opacity: 1, x: 0, y: 0, rotation: 0,
-      ease: 'power3.out',
+      opacity: 1, y: 0,
+      duration: 0.8,
+      ease: 'power2.out',
       scrollTrigger: {
         trigger: item,
-        start: 'top 96%',
-        end: 'top 35%',
-        scrub: 0.6 + (i % 3) * 0.4
-      }
+        start: 'top 92%',
+        end: 'top 60%',
+        scrub: false,
+        toggleActions: 'play none none none'
+      },
+      delay: (i % 3) * 0.1
     });
   });
 }
@@ -236,91 +213,99 @@ function observeRv() {
 }
 observeRv();
 
-/* ═══ VIEWER — WebGL displacement transitions ═══ */
+/* ═══ VIEWER — opacity fade + 3D depth transitions ═══ */
 const viewer = document.getElementById('viewer'), vS = document.getElementById('vS');
+let vFullscreen = false;
 function getV() { return W.filter(w => w.visible && (activeSeries === 'all' || w.series === activeSeries)) }
-
-/* displacement shader — wave crossfade between two textures */
-const DISP_V = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-const DISP_F = [
-  'uniform sampler2D uTex1,uTex2;uniform float uProgress,uDir;varying vec2 vUv;',
-  'void main(){',
-  '  float w=sin(vUv.y*3.14159+uProgress*3.14159)*0.12;',
-  '  vec2 u1=vUv+vec2(w*uProgress*uDir,0.);',
-  '  vec2 u2=vUv-vec2(w*(1.0-uProgress)*uDir,0.);',
-  '  gl_FragColor=mix(texture2D(uTex1,u1),texture2D(uTex2,u2),uProgress);',
-  '}'
-].join('\n');
-
-let glScene, glCam, glRenderer, glMat, glRaf;
-
-function initViewerGL() {
-  if (glScene) return;
-  glScene = new THREE.Scene();
-  glCam = new THREE.OrthographicCamera(-.5, .5, .5, -.5, .1, 10);
-  glCam.position.z = 1;
-  glRenderer = new THREE.WebGLRenderer({ alpha: true });
-  glRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  glRenderer.domElement.className = 'v-canvas';
-  glMat = new THREE.ShaderMaterial({
-    uniforms: { uTex1: { value: null }, uTex2: { value: null }, uProgress: { value: 0 }, uDir: { value: 1 } },
-    vertexShader: DISP_V, fragmentShader: DISP_F, transparent: true
-  });
-  glScene.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glMat));
-}
-
-const texLoad = new THREE.TextureLoader();
-function loadTex(src) { return new Promise(ok => texLoad.load(src, t => { t.minFilter = t.magFilter = THREE.LinearFilter; ok(t) })) }
-
-function clearStage() { while (vS.firstChild) vS.removeChild(vS.firstChild) }
-function sizeGL() { if (glRenderer) glRenderer.setSize(vS.clientWidth, vS.clientHeight) }
-function renderLoop() { glRenderer.render(glScene, glCam); glRaf = requestAnimationFrame(renderLoop) }
 
 function openV(wid) {
   const vis = getV(); vIdx = vis.findIndex(w => w.id === wid); if (vIdx < 0) return;
-  initViewerGL(); clearStage();
-  vS.appendChild(glRenderer.domElement);
-  sizeGL();
-  glMat.uniforms.uProgress.value = 0;
+  vFullscreen = false; viewer.classList.remove('fullscreen');
+  while (vS.firstChild) vS.removeChild(vS.firstChild);
+  const img = document.createElement('img');
+  img.src = vis[vIdx].src; img.alt = vis[vIdx].title;
+  img.className = 'v-img active';
+  gsap.set(img, { opacity: 0, scale: 0.9, z: -100 });
+  vS.appendChild(img);
   viewer.classList.remove('closing'); viewer.classList.add('open');
   document.body.style.overflow = 'hidden';
-  loadTex(vis[vIdx].src).then(tex => {
-    glMat.uniforms.uTex1.value = tex;
-    glMat.uniforms.uTex2.value = tex;
-    renderLoop();
-  });
+  gsap.to(img, { opacity: 1, scale: 1, z: 0, duration: 0.6, ease: 'power2.out' });
   updVI();
 }
+
 function updVI() {
   const vis = getV(), w = vis[vIdx];
   document.getElementById('vT').textContent = w.title;
   document.getElementById('vC').textContent = String(vIdx + 1).padStart(2, '0') + ' / ' + String(vis.length).padStart(2, '0');
 }
+
 function navV(d) {
   if (vBusy) return; vBusy = true;
   const vis = getV();
   vIdx = (vIdx + d + vis.length) % vis.length;
-  glMat.uniforms.uDir.value = d;
-  glMat.uniforms.uProgress.value = 0;
-  loadTex(vis[vIdx].src).then(tex => {
-    glMat.uniforms.uTex2.value = tex;
-    gsap.to(glMat.uniforms.uProgress, {
-      value: 1, duration: .9, ease: 'power2.inOut',
-      onComplete() { glMat.uniforms.uTex1.value = tex; glMat.uniforms.uProgress.value = 0; vBusy = false }
-    });
+
+  const oldImg = vS.querySelector('.v-img.active');
+  const newImg = document.createElement('img');
+  newImg.src = vis[vIdx].src; newImg.alt = vis[vIdx].title;
+  newImg.className = 'v-img incoming';
+
+  // 3D depth: new slides from side with Z-depth
+  const dir = d > 0 ? 1 : -1;
+  gsap.set(newImg, { x: dir * 300, opacity: 0, scale: 0.8, z: -200 });
+  vS.appendChild(newImg);
+
+  const tl = gsap.timeline({
+    onComplete() {
+      if (oldImg) oldImg.remove();
+      newImg.classList.remove('incoming');
+      newImg.classList.add('active');
+      vBusy = false;
+    }
   });
+
+  if (oldImg) {
+    tl.to(oldImg, {
+      x: -dir * 200, opacity: 0, scale: 0.85, z: -150,
+      duration: 0.45, ease: 'power3.in'
+    }, 0);
+  }
+  tl.to(newImg, {
+    x: 0, opacity: 1, scale: 1, z: 0,
+    duration: 0.55, ease: 'power2.out'
+  }, 0.2);
+
   updVI();
 }
+
+/* Mouse parallax in viewer */
+viewer.addEventListener('mousemove', e => {
+  const img = vS.querySelector('.v-img.active');
+  if (!img || vFullscreen) return;
+  const cx = (e.clientX / innerWidth - 0.5) * 20;
+  const cy = (e.clientY / innerHeight - 0.5) * 12;
+  gsap.to(img, { x: cx, y: cy, rotateY: cx * 0.3, rotateX: -cy * 0.3, duration: 0.6, ease: 'power2.out' });
+});
+
+/* Double-click / double-tap → fullscreen */
+vS.addEventListener('dblclick', () => {
+  vFullscreen = !vFullscreen;
+  viewer.classList.toggle('fullscreen', vFullscreen);
+  const img = vS.querySelector('.v-img.active');
+  if (img) gsap.to(img, { x: 0, y: 0, rotateX: 0, rotateY: 0, duration: 0.4 });
+});
+
 function closeV() {
-  if (glRaf) cancelAnimationFrame(glRaf);
-  if (!glRenderer) return;
-  gsap.to(glRenderer.domElement, { opacity: 0, duration: .5, onComplete() {
+  vFullscreen = false; viewer.classList.remove('fullscreen');
+  const img = vS.querySelector('.v-img');
+  if (img) {
+    gsap.to(img, { scale: 0.85, opacity: 0, z: -100, duration: 0.35, ease: 'power2.in' });
+  }
+  setTimeout(() => {
     viewer.classList.add('closing'); viewer.classList.remove('open');
     document.body.style.overflow = '';
-    setTimeout(() => { clearStage(); if (glRenderer) glRenderer.domElement.style.opacity = '' }, 700);
-  }});
+    setTimeout(() => { while (vS.firstChild) vS.removeChild(vS.firstChild) }, 500);
+  }, 250);
 }
-window.addEventListener('resize', () => { if (viewer.classList.contains('open')) sizeGL() });
 
 document.getElementById('vX').addEventListener('click', closeV);
 viewer.addEventListener('click', e => { if (e.target === viewer || e.target === vS) closeV() });
@@ -330,9 +315,14 @@ document.addEventListener('keydown', e => {
   if (!viewer.classList.contains('open')) return;
   if (e.key === 'Escape') closeV(); if (e.key === 'ArrowLeft') navV(-1); if (e.key === 'ArrowRight') navV(1)
 });
-let tx = 0;
-viewer.addEventListener('touchstart', e => { tx = e.touches[0].clientX }, { passive: true });
-viewer.addEventListener('touchend', e => { const d = e.changedTouches[0].clientX - tx; if (Math.abs(d) > 50) navV(d > 0 ? -1 : 1) });
+/* Swipe support */
+let tx = 0, ty = 0;
+viewer.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY }, { passive: true });
+viewer.addEventListener('touchend', e => {
+  const dx = e.changedTouches[0].clientX - tx;
+  const dy = e.changedTouches[0].clientY - ty;
+  if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 50) navV(dx > 0 ? -1 : 1);
+});
 
 /* ═══ TOAST ═══ */
 function toast(m) {
@@ -421,19 +411,34 @@ document.getElementById('eS').addEventListener('click', async () => {
   }
   emB.classList.remove('open');
 });
+function compressImage(file, maxW = 1600, quality = 0.82) {
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      const ratio = Math.min(maxW / img.width, maxW / img.height, 1);
+      const w = Math.round(img.width * ratio);
+      const h = Math.round(img.height * ratio);
+      const c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL('image/webp', quality));
+    };
+    img.src = URL.createObjectURL(file);
+  });
+}
+
 function addW() {
   const i = document.createElement('input'); i.type = 'file'; i.accept = 'image/*';
-  i.addEventListener('change', e => {
+  i.addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = async () => {
-      const newWork = { src: r.result, title: 'Untitled', idx: String(W.length + 1).padStart(3, '0'), series: '' };
-      const saved = await insertWork(newWork);
-      W.push({ ...saved, visible: true });
-      window.W = W;
-      renderAW(); renderAll(); toast('Added');
-    };
-    r.readAsDataURL(f);
+    toast('Compressing...');
+    const compressed = await compressImage(f);
+    const num = String(W.length + 1).padStart(3, '0');
+    const newWork = { src: compressed, title: `artwork ${num}`, idx: num, series: '' };
+    const saved = await insertWork(newWork);
+    W.push({ ...saved, visible: true });
+    window.W = W;
+    renderAW(); renderAll(); toast('Added');
   });
   i.click();
 }
@@ -462,6 +467,55 @@ document.getElementById('sSv').addEventListener('click', async () => {
     toast('Save failed — check console');
   }
 });
+/* Admin: Reset to B&W */
+document.getElementById('resetBW')?.addEventListener('click', () => {
+  const bw = { B: '#060606', F: '#e8e4df', A: '#c4b5a4', O: '#e8e4df' };
+  Object.entries(bw).forEach(([k, v]) => {
+    document.getElementById('c' + k).value = v;
+    document.getElementById('c' + k + 't').value = v;
+  });
+  toast('Reset to B&W');
+});
+
+/* Admin: Random complementary colors */
+document.getElementById('randomColors')?.addEventListener('click', () => {
+  const hue = Math.random() * 360;
+  const hsl = (h, s, l) => {
+    l /= 100; s /= 100;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    return '#' + [f(0), f(8), f(4)].map(x => x.toString(16).padStart(2, '0')).join('');
+  };
+  const colors = { B: hsl(hue, 15, 4), F: hsl((hue + 180) % 360, 20, 90), A: hsl((hue + 30) % 360, 40, 65), O: hsl(hue, 25, 85) };
+  Object.entries(colors).forEach(([k, v]) => {
+    document.getElementById('c' + k).value = v;
+    document.getElementById('c' + k + 't').value = v;
+  });
+  toast('Random palette applied');
+});
+
+/* Admin: Font selectors */
+document.getElementById('fontSelect')?.addEventListener('change', e => {
+  document.documentElement.style.setProperty('--serif', e.target.value);
+  toast('Body font changed');
+});
+document.getElementById('headingFontSelect')?.addEventListener('change', e => {
+  document.documentElement.style.setProperty('--sans', e.target.value);
+  toast('Heading font changed');
+});
+
+/* Admin: Upload ambient sound */
+document.getElementById('uploadSound')?.addEventListener('click', () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'audio/*';
+  inp.addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = () => { localStorage.setItem('ambientSrc', r.result); if (ambientAudio) { ambientAudio.src = r.result; ambientAudio.play().catch(() => {}); } toast('Sound uploaded'); };
+    r.readAsDataURL(f);
+  });
+  inp.click();
+});
+
 ['B', 'F', 'A', 'O'].forEach(k => {
   const p = document.getElementById('c' + k), t = document.getElementById('c' + k + 't');
   p.addEventListener('input', () => { t.value = p.value });
@@ -472,13 +526,59 @@ cN.addEventListener('input', () => cNt.textContent = cN.value);
 
 document.querySelectorAll('a[href^="#"]').forEach(a => {
   a.addEventListener('click', e => {
-    e.preventDefault(); const t = document.querySelector(a.getAttribute('href')); if (t) t.scrollIntoView({ behavior: 'smooth' })
+    e.preventDefault();
+    const href = a.getAttribute('href');
+    if (href === '#') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    const t = document.querySelector(href); if (t) t.scrollIntoView({ behavior: 'smooth' })
   })
 });
 
+/* ═══ AMBIENT SOUND ═══ */
+let ambientAudio = null, ambientMuted = false;
+const defaultAmbientUrl = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA='; // silent placeholder
+
+function initAmbient() {
+  const btn = document.getElementById('soundToggle');
+  if (!btn) return;
+  ambientAudio = new Audio();
+  ambientAudio.loop = true;
+  ambientAudio.volume = 0.15;
+  // Try to load custom audio from admin or use default silence
+  const customSrc = localStorage.getItem('ambientSrc');
+  ambientAudio.src = customSrc || defaultAmbientUrl;
+
+  document.addEventListener('click', function startAudio() {
+    if (ambientAudio.paused && !ambientMuted) {
+      ambientAudio.play().catch(() => {});
+    }
+    document.removeEventListener('click', startAudio);
+  }, { once: false });
+
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    ambientMuted = !ambientMuted;
+    if (ambientMuted) { ambientAudio.pause(); btn.textContent = '♪ OFF'; }
+    else { ambientAudio.play().catch(() => {}); btn.textContent = '♪ ON'; }
+  });
+}
+initAmbient();
+
+/* ═══ SCROLL: title fades out → then nav fades in ═══ */
 const navEl = document.querySelector('nav');
+const heroEl = document.querySelector('.hero');
+const heroH1 = document.querySelector('.hero h1');
+const heroP = document.querySelector('.hero p');
+
 window.addEventListener('scroll', () => {
-  if (window.scrollY > 100) {
+  const vh = window.innerHeight;
+  const y = window.scrollY;
+  // Title fades out over first 40% of viewport
+  const titleFade = 1 - Math.min(y / (vh * 0.4), 1);
+  if (heroH1) heroH1.style.opacity = titleFade;
+  if (heroP) heroP.style.opacity = titleFade;
+
+  // Nav appears only after title is fully gone (scroll > 50% vh)
+  if (y > vh * 0.5) {
     navEl.classList.add('scrolled');
   } else {
     navEl.classList.remove('scrolled');
@@ -651,10 +751,12 @@ window.addEventListener('scroll', () => {
   let rafPending = false;
   function updateDark() {
     const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    darkEl.style.opacity = (Math.min(scrollY / max, 1) * 0.94).toFixed(3);
+    darkEl.style.opacity = (Math.min(scrollY / max, 1) * 0.55).toFixed(3);
 
-    // Parallax the background container
-    container.style.transform = `translateY(${scrollY * -0.25}px)`;
+    // Parallax the background container + add blur on scroll
+    const blurAmt = Math.min(scrollY / max * 8, 8);
+    container.style.transform = `translateY(${scrollY * -0.15}px) scale(${1 + scrollY / max * 0.1})`;
+    container.style.filter = `blur(${blurAmt}px)`;
     rafPending = false;
   }
   window.addEventListener('scroll', () => {
