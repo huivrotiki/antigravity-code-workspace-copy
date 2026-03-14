@@ -343,11 +343,20 @@ function toast(m) {
    No visible buttons or links for visitors.
    ═══════════════════════════════════════════════ */
 const adm = document.getElementById('adm');
+const ADM_PASS = 'cryngelove';
+let admAuthed = false;
+
+function tryOpenAdmin() {
+  if (admAuthed) { adm.classList.add('open'); renderAW(); return; }
+  const pw = prompt('Password:');
+  if (pw === ADM_PASS) { admAuthed = true; adm.classList.add('open'); renderAW(); }
+  else if (pw !== null) toast('Wrong password');
+}
 
 // Entry method 1: hash in URL
 function checkAdmHash() {
   if (location.hash === '#secret-admin') {
-    adm.classList.add('open'); renderAW();
+    tryOpenAdmin();
     history.replaceState(null, '', location.pathname);
   }
 }
@@ -358,7 +367,7 @@ addEventListener('hashchange', checkAdmHash);
 let ftClk = 0, ftTm = null;
 document.getElementById('ftC').addEventListener('click', () => {
   ftClk++;
-  if (ftClk >= 3) { ftClk = 0; clearTimeout(ftTm); adm.classList.add('open'); renderAW(); return }
+  if (ftClk >= 3) { ftClk = 0; clearTimeout(ftTm); tryOpenAdmin(); return }
   clearTimeout(ftTm); ftTm = setTimeout(() => { ftClk = 0 }, 700);
 });
 
@@ -538,6 +547,11 @@ document.getElementById('uploadSound')?.addEventListener('click', () => {
 });
 const cN = document.getElementById('cN'), cNt = document.getElementById('cNt');
 cN.addEventListener('input', () => cNt.textContent = cN.value);
+const cBl = document.getElementById('cBl'), cBlt = document.getElementById('cBlt');
+if (cBl && cBlt) {
+  cBl.addEventListener('input', () => { cBlt.textContent = cBl.value; window._orbBlurMax = parseFloat(cBl.value); });
+}
+window._orbBlurMax = 4; // default
 
 document.querySelectorAll('a[href^="#"]').forEach(a => {
   a.addEventListener('click', e => {
@@ -767,7 +781,7 @@ window.addEventListener('scroll', () => {
     const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
     const progress = Math.min(scrollY / max, 1);
     // Subtle parallax + very light blur — orb always visible
-    const blurAmt = progress * 4;
+    const blurAmt = progress * (window._orbBlurMax || 4);
     container.style.transform = `translateY(${scrollY * -0.08}px) scale(${1 + progress * 0.05})`;
     container.style.filter = blurAmt > 0.1 ? `blur(${blurAmt}px)` : 'none';
     rafPending = false;

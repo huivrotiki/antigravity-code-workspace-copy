@@ -234,18 +234,18 @@ nav.scrolled {
 @media(width <= 768px) {
   .hero h1 {
     white-space: nowrap;
-    letter-spacing: clamp(0px, 0.5vw, 3px) !important;
-    font-size: clamp(11px, 4.8vw, 24px);
+    letter-spacing: clamp(1px, 1vw, 4px) !important;
+    font-size: clamp(20px, 7.5vw, 36px);
     transform: translateY(30px);
     animation: fadeUp 1.4s cubic-bezier(.4, 0, .2, 1) .6s forwards;
-    max-width: 95vw;
+    max-width: 96vw;
     overflow: hidden;
   }
 }
 
 @media(width <= 380px) {
   .hero h1 {
-    font-size: 11px;
+    font-size: clamp(14px, 5.6vw, 22px);
     letter-spacing: 0px !important;
   }
 }
@@ -882,24 +882,23 @@ footer span {
 
 @media(width <= 768px) {
   nav {
-    padding: 12px 16px;
-    flex-direction: row;
-    justify-content: space-between;
-    gap: 0;
+    padding: 14px 16px;
+    justify-content: center;
   }
 
   .n-logo {
-    font-size: 10px;
-    letter-spacing: 2px;
+    display: none;
   }
 
   .n-r {
-    gap: 14px;
+    gap: 24px;
+    justify-content: center;
+    width: 100%;
   }
 
   .n-r a {
-    font-size: 8px;
-    letter-spacing: 2px;
+    font-size: 9px;
+    letter-spacing: 3px;
   }
 
   .about {
