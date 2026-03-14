@@ -1,8 +1,5 @@
 {
   "buildCommand": "vite build",
   "outputDirectory": "dist",
-  "framework": "vite",
-  "deploymentProtection": {
-    "standard": "none"
-  }
+  "framework": "vite"
 }
