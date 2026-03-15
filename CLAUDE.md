@@ -1,64 +1,77 @@
-1. The Design System Architect
-Act as a Principal Designer at Apple. Develop a com-plete, production-ready design system for [BRAND].
-Define all foundational elements, including a comprehensive color system (primary, semantic, dark mode, contrast ratios, and usage guidelines), a fully structured typography scale (minimum 9 levels with responsive behavior and accessibility compliance), a
-12-column grid system, and an 8px spacing frame-work.
-Design over 30 reusable Ul components, clearly documenting their states, anatomy, usage rules, accessibility considerations, and corresponding code speci-fications.
-Include design patterns, a structured design tokens file (JSON format), core design principles, clear do's and don'ts, and a developer handoff guide. The output should be complete, structured, and ready for real-world implementation.
-2. Act as a Creative Director at Pentagram. Build a comprehensive brand identity system for [COMPANY], operating in [INDUSTRY] and targeting [AUDIENCE].
-Develop a clear brand strategy, including narrative, archetype, tone of voice matrix, and messaging hier-archy. Create three distinct logo concepts with variations and detailed usage guidelines.
-Define a complete color system with Hex, Pantone, CMYK, and RGB values, along with strategic reason-ing. Establish typography, visual direction for imag-ery, and real-world brand applications.
-Structure the output as a 20-page brand book out-line, ensuring that every design decision is supported by clear strategic thinking.
-3. The UI/UX Pattern Master
-Act as a Senior Ul Designer at Apple. Design a complete user interface for [APP TYPE], tailored to a defined [PERSONA] with specific goals and pain points.
-Follow Apple Human Interface Guidelines to establish hierarchy, layout systems, navigation logic, ges-tures, and platform conventions.
-Deliver at least 8 core screens with wireframes, detailed components, interaction states, and system states including empty, error, and loading scenarios.
-Specify Ul elements such as buttons, forms, cards, and data visualizations, while ensuring accessibility compliance (WCAG, VoiceOver, Dynamic Type). Include micro-interactions, responsive behavior, and a final section of Designer's Notes explaining
-4. The Marketing Asset Factory
-Act as a Creative Director at a top-tier agency. Build a complete marketing asset ecosystem for [PROD-UCT], ensuring consistency across all channels.
-Develop campaign assets including Google Ads, Meta and TikTok ads, full email sequences (welcome, promotional, nurture, and re-engagement), landing page copy, social media content, sales enablement materials, and content marketing outlines.
-Provide exact copy, visual direction, clear calls-to-ac-tion, and A/B testing variations for each asset. Ensure all outputs align under a unified messaging frame-work, tone, and content hierarchy.
-5 . Provide exact copy, visual direction, clear calls-to-ac-tion, and A/B testing variations for each asset. Ensure all outputs align under a unified messaging frame-
-6 5. The Figma Auto-Layout Expert
-Act as a Figma Design Operations Specialist. Translate [DESIGN DESCRIPTION] into a fully structured, Figma-ready system.
-Define frame hierarchy, grid systems, layout con-straints, and responsive behavior. Configure au-to-layout properties in detail, including direction, spacing, padding, alignment, and resizing rules.
-Build a scalable component system with variants and properties, and define design tokens for colors, ty-pography, and effects.
-Include prototype flows with triggers and anima-tions, as well as a complete developer handoff setup covering CSS references, export settings, naming conventions, and accessibility considerations. Мы делаем сайт галерею для девушки  строго следующее методологии 12-Factor App.
+# CYBERBABYANGLL — Gallery Site
 
-# Принципы разработки (12-Factor App & Agent)
-Мы строим 12-Factor приложение, используя 12-Factor Агента:
-1. **Конфигурация:** Все настройки (учетные данные, ключи) читаются ИСКЛЮЧИТЕЛЬНО из ENV.
-2. **Stateless:** Все процессы приложения работают без сохранения состояния.
-3. **Stateless Reducer (Для ИИ):** Рассматривай каждую итерацию как чистую функцию. На входе: текущий код + задача/ошибка. На выходе: исправленный код.
-4. **Compact Errors:** Если падает ошибка (билд, линтер), не выводи весь лог. Сжимай стек-трейс (например, читай только последние 50 строк), анализируй и исправляй.
-5. **Delete more than you add:** НИКОГДА не выводи полные листинги файлов в чат. Выводи только измененные функции (diff). 
+## Tech Stack
+| Layer | Tool |
+|-------|------|
+| Bundler | Vite |
+| Animation | GSAP + ScrollTrigger |
+| 3D/Graphics | Three.js (simplex noise orb shader) |
+| Backend/DB | Supabase (PostgreSQL) |
+| Styling | Plain CSS (CSS variables) |
+| Deploy | Vercel (`cyberbaby.vercel.app`) |
 
-# Автономный рабочий процесс (Ralph Loop)
-Ты работаешь в автономном цикле с чистым контекстом. 
-1. **Инициализация:** Читай `prd.json`. Бери одну самую приоритетную задачу (`"passes": false`). Если задача слишком велика — декомпозируй.
-2. **Самоисцеление:** Внеси изменения. Обязательно запусти тесты/линтер. Если команда упала — найди причину и исправь. Никогда не сдавайся после первой ошибки.
-3. **Завершение:** Выведи фразу COMPLETE и сделай атомарный коммит (формат: `scope: english description`) только когда терминал покажет "зеленый" статус.
-4. **Память:** Обнови статус в `prd.json` и запиши паттерны/решения в раздел Context Memory.
+## Commands
+```bash
+npm run dev          # Vite dev server (localhost:5173)
+npm run build        # Production build
+npx vercel --prod    # Manual deploy (reliable on free tier)
+git push origin main # Auto-deploy (may CANCEL on free tier)
+```
 
-# Внешняя база знаний (NotebookLM)
-Если не знаешь, как использовать API или библиотеку, не галлюцинируй. Опроси базу:
-- Задать вопрос: `~/.venv/notebooklm/bin/notebooklm ask "твой вопрос"`
-- Сохрани развернутый ответ в `knowledge-base/notebooklm-knowledge-base.md`.
+## Environment Variables (.env)
+- `VITE_SUPABASE_URL` — Supabase project URL
+- `VITE_SUPABASE_ANON_KEY` — Supabase anonymous key
 
-# Навигация (Progressive Disclosure)
-Детали скрыты. Читай их только при работе с доменом:
-- **База знаний и контекст:** см. `knowledge-base/notebooklm-knowledge-base.md`
-- **Доступные навыки (Skills):** см. `.claude/skills/`
+## Architecture
+```
+index.html       # Single page (hero → series bar → gallery → about → contact → footer)
+main.js          # All client logic (~800 lines): gallery render, viewer, admin, scroll, shader
+styles.css       # All styles (~900 lines): responsive, animations, admin panel
+supabase.js      # Data layer: fetchWorks, insertWork, updateWork, deleteWork, fetchSettings, saveSettings
+vite.config.js   # Vite config
+```
 
-# Anti-Patterns (Чего строго избегать)
-- ❌ Использование `any` в TypeScript.
-- ❌ Хардкод конфигураций и секретов в коде.
-- ❌ Роль линтера: не трать токены на форматирование кода, это делают хуки.
-- ❌ Модификация несущих стен: не трогай `[укажите критические папки, например src/legacy/]` без прямого приказа.
+### Key Functions (main.js)
+- `loadWorks()` → `fetchWorks()` → `renderAll()` — load gallery from Supabase
+- `renderAll()` → `initDiagonalScroll()` — render items + setup scroll physics
+- `openV()` / `navV()` / `closeV()` — image viewer with GSAP 3D transitions
+- `addW()` → `compressImage()` → `insertWork()` — admin: add artwork (WebP compressed)
+- `applySettings()` — applies colors to CSS vars + Three.js shader uniforms
+- `randomColors()` — generates complementary palette, applies via `applySettings`
+
+### Admin Panel
+- Entry: `#secret-admin` in URL OR triple-click on footer ©
+- Password: stored in `ADM_PASS` constant
+- Features: CRUD works, color pickers, noise slider, font selectors, B&W reset, random palette
+
+## Принципы разработки (12-Factor App & Agent)
+1. **Конфигурация:** Все настройки читаются ИСКЛЮЧИТЕЛЬНО из ENV.
+2. **Stateless Reducer:** Каждая итерация = чистая функция. Вход: код + задача. Выход: исправленный код.
+3. **Compact Errors:** Не выводи весь лог. Читай последние 50 строк, анализируй, исправляй.
+4. **Delete more than you add:** Выводи только diff, не полные файлы.
+
+## Ralph Loop (Автономный цикл)
+1. Читай задачу. Если велика — декомпозируй.
+2. Внеси изменения → запусти билд/линтер → если упало — исправь.
+3. COMPLETE + атомарный коммит (`scope: english description`) только при зеленом статусе.
+4. Обнови Context Memory.
+
+## Anti-Patterns
+- Хардкод секретов в коде
+- Модификация Three.js шейдера без прямого приказа
+- Полные листинги файлов в чат (только diff)
+
+## Known Issues / Gotchas
+- `THREE.Clock` deprecated в v0.183 — рекомендуется Timer
+- Base64 в `image` колонке Supabase — при масштабировании мигрировать на Storage
+- Deploy hooks на Free tier Vercel ненадёжны — использовать `npx vercel --prod`
+- Font color admin применяет inline style к hero h1 — при сбросе настроек останется
+- ScrollTrigger `toggleActions: 'play none none none'` не срабатывает для элементов уже в viewport — нужен fallback (исправлено в Block 1)
 
 ---
-# Context Memory (Обновляй в конце успешной сессии)
-> Архитектурные решения и текущее состояние.
-**Текущая фаза:** [Например: Фаза 1 - Настройка БД и миграций]
+# Context Memory
+**Текущая фаза:** Блок 2 — Физика скролла и анимации
 **Ключевые решения:**
-- [Дата]: Выбрано использование [Технология X] для [Задачи Y], потому что [Причина].
-- [Дата]: Обнаружен баг в [Модуль Z], обходное решение — использовать [Метод]
+- 2026-03-14: Block 1 fixed — `initDiagonalScroll` viewport fallback + `randomColors` immediate `applySettings`
+- 2026-03-14: Supabase вместо Express (миграция завершена в предыдущих сессиях)
+- 2026-03-14: GSAP ScrollTrigger для диагонального скролла (не CSS scroll-snap)

@@ -144,15 +144,32 @@ function renderAll() {
 
   vis.forEach((w) => {
     const item = document.createElement('div');
-    item.className = 'g-item';
-    item.innerHTML = `<div class="g-item-img">
-        <img src="${w.src}" alt="${w.title}" loading="lazy">
-      </div>
-      <div class="g-item-info">
-        <div class="g-item-title">${w.title}</div>
-        <div class="g-item-idx">${w.idx}</div>
-      </div>`;
-    item.addEventListener('click', () => openV(w.id));
+    item.className = `g-item ${w.bentoClass || ''}`.trim();
+    item.dataset.id = w.id;
+    item.dataset.hires = w.srcHires || '';
+
+    const imgWrap = document.createElement('div');
+    imgWrap.className = 'g-item-img';
+    const img = document.createElement('img');
+    img.src = w.src;
+    img.alt = w.title;
+    img.loading = 'lazy';
+    imgWrap.appendChild(img);
+
+    const info = document.createElement('div');
+    info.className = 'g-item-info';
+    const title = document.createElement('div');
+    title.className = 'g-item-title';
+    title.textContent = w.title;
+    const desc = document.createElement('div');
+    desc.className = 'g-item-desc';
+    desc.textContent = [w.medium, w.year].filter(Boolean).join(', ');
+    info.appendChild(title);
+    info.appendChild(desc);
+
+    item.appendChild(imgWrap);
+    item.appendChild(info);
+    item.addEventListener('click', () => openV(w.id, item));
     block.appendChild(item);
   });
 
@@ -160,50 +177,101 @@ function renderAll() {
   initDiagonalScroll();
 }
 
+/* ═══ DIAGONAL SCROLL — lerp-based physics with layered parallax ═══ */
+let _scrollRAF = null;
+const SCROLL_CFG = {
+  ease: 0.075,         // Lerp coefficient — lower = heavier/smoother
+  diagonalFactor: 0.18, // How much X shifts per Y scroll
+  imgSpeed: 0.6,       // Paintings move slower (parallax)
+  textSpeed: 1.2,      // Text moves faster (parallax)
+  current: { x: 0, y: 0 },
+  target: { x: 0, y: 0 },
+};
+
 function initDiagonalScroll() {
   ScrollTrigger.getAll().forEach(st => st.kill());
+  if (_scrollRAF) { cancelAnimationFrame(_scrollRAF); _scrollRAF = null; }
+
   const isMobile = window.innerWidth <= 680;
   const block = document.getElementById('galleryBlock');
+  const items = document.querySelectorAll('.g-item');
 
-  if (!isMobile) {
-    // Diagonal drift: scroll down → block shifts left (like neverlandspace.com)
-    const shiftAmount = 5;
-    let scTarget = 0, scCurrent = 0;
+  if (!isMobile && items.length > 0) {
+    // Reset lerp state
+    SCROLL_CFG.current.x = SCROLL_CFG.current.y = 0;
+    SCROLL_CFG.target.x = SCROLL_CFG.target.y = 0;
 
-    // Per-item initial X offset based on Y position
-    document.querySelectorAll('.g-item').forEach(item => {
-      const yPos = item.offsetTop - item.offsetHeight;
-      const xOff = Math.round(yPos / shiftAmount);
-      gsap.set(item, { x: xOff });
+    // Cache item data for parallax
+    const itemData = [];
+    items.forEach((item) => {
+      const img = item.querySelector('.g-item-img');
+      const info = item.querySelector('.g-item-info');
+      const baseY = item.offsetTop;
+      itemData.push({ el: item, img, info, baseY });
     });
 
-    // Container horizontal drift on scroll
-    function updateDrift() {
-      scTarget = Math.round(window.scrollY / -shiftAmount);
-      scCurrent += (scTarget - scCurrent) / 4;
-      block.style.transform = `translate3d(${scCurrent}px, 0, 0)`;
-      requestAnimationFrame(updateDrift);
+    // Lerp animation loop
+    function updateScroll() {
+      const scrollY = window.scrollY;
+      SCROLL_CFG.target.x = scrollY * -SCROLL_CFG.diagonalFactor;
+      SCROLL_CFG.target.y = 0; // Y stays native
+
+      // Lerp: current += (target - current) * ease
+      SCROLL_CFG.current.x += (SCROLL_CFG.target.x - SCROLL_CFG.current.x) * SCROLL_CFG.ease;
+
+      // Container diagonal drift (GPU-accelerated)
+      block.style.transform = `translate3d(${SCROLL_CFG.current.x}px, 0, 0)`;
+
+      // Per-item parallax: paintings slow, text fast
+      const wrapTop = block.getBoundingClientRect().top;
+      const vh = window.innerHeight;
+      itemData.forEach(({ el, img, info, baseY }) => {
+        const elRect = el.getBoundingClientRect();
+        // Normalized progress: 0 when entering bottom, 1 when at top
+        const progress = 1 - (elRect.top / vh);
+
+        if (img) {
+          const imgOffset = progress * 30 * (1 - SCROLL_CFG.imgSpeed);
+          img.style.transform = `translate3d(0, ${imgOffset}px, 0)`;
+        }
+        if (info) {
+          const textOffset = progress * 30 * (1 - SCROLL_CFG.textSpeed);
+          info.style.transform = `translate3d(0, ${textOffset}px, 0)`;
+        }
+      });
+
+      _scrollRAF = requestAnimationFrame(updateScroll);
     }
-    requestAnimationFrame(updateDrift);
+    _scrollRAF = requestAnimationFrame(updateScroll);
   }
 
-  // Fade-in on scroll for each item
-  document.querySelectorAll('.g-item').forEach((item, i) => {
-    gsap.set(item, { opacity: 0, y: 60 });
-    gsap.to(item, {
-      opacity: 1, y: 0,
-      duration: 0.8,
-      ease: 'power2.out',
-      scrollTrigger: {
-        trigger: item,
-        start: 'top 92%',
-        end: 'top 60%',
-        scrub: false,
-        toggleActions: 'play none none none'
-      },
-      delay: (i % 3) * 0.1
-    });
+  // Fade-in on scroll for each item (with viewport fallback)
+  const viewportBottom = window.scrollY + window.innerHeight;
+  items.forEach((item, i) => {
+    const itemTop = item.getBoundingClientRect().top + window.scrollY;
+    const alreadyInView = itemTop < viewportBottom;
+
+    if (alreadyInView) {
+      gsap.set(item, { opacity: 1, y: 0 });
+    } else {
+      gsap.set(item, { opacity: 0, y: 60 });
+      gsap.to(item, {
+        opacity: 1, y: 0,
+        duration: 0.8,
+        ease: 'power2.out',
+        scrollTrigger: {
+          trigger: item,
+          start: 'top 92%',
+          end: 'top 60%',
+          scrub: false,
+          toggleActions: 'play none none none'
+        },
+        delay: (i % 3) * 0.1
+      });
+    }
   });
+
+  ScrollTrigger.refresh();
 }
 
 function observeRv() {
@@ -221,18 +289,49 @@ const viewer = document.getElementById('viewer'), vS = document.getElementById('
 let vFullscreen = false;
 function getV() { return W.filter(w => w.visible && (activeSeries === 'all' || w.series === activeSeries)) }
 
-function openV(wid) {
+function openV(wid, clickedEl) {
   const vis = getV(); vIdx = vis.findIndex(w => w.id === wid); if (vIdx < 0) return;
   vFullscreen = false; viewer.classList.remove('fullscreen');
   while (vS.firstChild) vS.removeChild(vS.firstChild);
+
+  const w = vis[vIdx];
   const img = document.createElement('img');
-  img.src = vis[vIdx].src; img.alt = vis[vIdx].title;
+  // Progressive render: start with existing src (WebP preview), load hi-res in background
+  img.src = w.src;
+  img.alt = w.title;
   img.className = 'v-img active';
-  gsap.set(img, { opacity: 0, scale: 0.9, z: -100 });
   vS.appendChild(img);
   viewer.classList.remove('closing'); viewer.classList.add('open');
   document.body.style.overflow = 'hidden';
-  gsap.to(img, { opacity: 1, scale: 1, z: 0, duration: 0.6, ease: 'power2.out' });
+
+  // Progressive loading: preload hi-res AVIF and swap seamlessly
+  if (w.srcHires && w.srcHires !== w.src) {
+    const hiRes = new Image();
+    hiRes.onload = () => { img.src = hiRes.src; img.classList.add('hires-loaded'); };
+    hiRes.src = w.srcHires;
+  }
+
+  // FLIP animation: thumbnail → fullscreen
+  const thumbImg = clickedEl?.querySelector('.g-item-img img');
+  if (thumbImg) {
+    const from = thumbImg.getBoundingClientRect();
+    const toW = window.innerWidth * 0.85;
+    const toH = window.innerHeight * 0.85;
+    const toX = (window.innerWidth - toW) / 2;
+    const toY = (window.innerHeight - toH) / 2;
+    gsap.set(img, {
+      position: 'fixed', left: from.left, top: from.top,
+      width: from.width, height: from.height, opacity: 1, z: 0
+    });
+    gsap.to(img, {
+      left: toX, top: toY, width: toW, height: toH,
+      duration: 0.55, ease: 'power3.out',
+      onComplete: () => { gsap.set(img, { clearProps: 'position,left,top,width,height' }); }
+    });
+  } else {
+    gsap.set(img, { opacity: 0, scale: 0.9, z: -100 });
+    gsap.to(img, { opacity: 1, scale: 1, z: 0, duration: 0.6, ease: 'power2.out' });
+  }
   updVI();
 }
 
@@ -501,30 +600,40 @@ document.getElementById('resetBW')?.addEventListener('click', async () => {
   catch (e) { toast('Reset applied locally'); }
 });
 
-/* Admin: Random complementary colors */
+/* Admin: Random complementary colors — applies immediately via CSS vars + shader */
 document.getElementById('randomColors')?.addEventListener('click', () => {
   const hue = Math.random() * 360;
   const hsl = (h, s, l) => {
     l /= 100; s /= 100;
     const a = s * Math.min(l, 1 - l);
-    const f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))); };
+    const f = n => { const k = (n + h / 30) % 12; return Math.max(0, Math.min(255, Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))))); };
     return '#' + [f(0), f(8), f(4)].map(x => x.toString(16).padStart(2, '0')).join('');
   };
-  const colors = { B: hsl(hue, 15, 4), F: hsl((hue + 180) % 360, 20, 90), A: hsl((hue + 30) % 360, 40, 65), O: hsl(hue, 25, 85) };
-  Object.entries(colors).forEach(([k, v]) => {
+  const map = { B: 'bg', F: 'fg', A: 'accent', O: 'orb' };
+  const generated = { B: hsl(hue, 15, 4), F: hsl((hue + 180) % 360, 20, 90), A: hsl((hue + 30) % 360, 40, 65), O: hsl(hue, 25, 85) };
+
+  // Update picker + text inputs
+  Object.entries(generated).forEach(([k, v]) => {
     document.getElementById('c' + k).value = v;
     document.getElementById('c' + k + 't').value = v;
   });
+
+  // Build colors object and apply immediately (colors-only, no layout/z-index/filter side effects)
+  const colors = {};
+  Object.entries(generated).forEach(([k, v]) => { colors[map[k]] = v; });
+  applySettings({ colors, noise: parseFloat(document.getElementById('cN').value) });
   toast('Random palette applied');
 });
 
 /* Admin: Font selectors */
 document.getElementById('fontSelect')?.addEventListener('change', e => {
-  document.documentElement.style.setProperty('--serif', e.target.value);
+  document.documentElement.style.setProperty('--font-body', e.target.value);
+  document.documentElement.style.setProperty('--font-gallery', e.target.value);
   toast('Body font changed');
 });
 document.getElementById('headingFontSelect')?.addEventListener('change', e => {
-  document.documentElement.style.setProperty('--sans', e.target.value);
+  document.documentElement.style.setProperty('--font-hero', e.target.value);
+  document.documentElement.style.setProperty('--font-nav', e.target.value);
   toast('Heading font changed');
 });
 
