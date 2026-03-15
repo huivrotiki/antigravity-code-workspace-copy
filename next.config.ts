@@ -1,17 +1,6 @@
-import type { NextConfig } from 'next';
+import { withPayload } from '@payloadcms/next/withPayload'
 
-const nextConfig: NextConfig = {
+export default withPayload({
   // Three.js requires transpiling
   transpilePackages: ['three', '@react-three/fiber', '@react-three/drei'],
-  images: {
-    // Allow Supabase storage images if we migrate later
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '*.supabase.co',
-      },
-    ],
-  },
-};
-
-export default nextConfig;
+})

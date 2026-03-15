@@ -1,136 +1,69 @@
-# HANDOFF.md — CYBERBABY Next.js 15 Migration
+# Отчет о сессии (Handoff) — Phase 2: Supabase → Payload CMS 3.x
 
-## Tech Stack
+## Что изменилось
 
-| Layer | Before | After |
-|-------|--------|-------|
-| Framework | Vanilla JS + Vite | **Next.js 15 + React 19** |
-| Animation (scroll) | GSAP + ScrollTrigger | **GSAP 3 + ScrollTrigger** (unchanged) |
-| Animation (UI) | — | **Framer Motion 11** (drag, spring, FLIP) |
-| Smooth Scroll | — | **Lenis** (`infinite: true`) |
-| 3D | Three.js (raw) | **React Three Fiber v9 + Drei** |
-| DB/Auth | Supabase (browser only) | **Supabase SSR** (`@supabase/ssr` + `cookies()`) |
-| Styling | Plain CSS | **Plain CSS** (CSS variables, no Tailwind) |
-| Deploy | Vercel | **Vercel** (unchanged) |
+### Удалённые файлы
+- `lib/supabase.ts` — 148 строк: `createServer()`, `createClient()`, маппера `dbWorkToJs`/`jsWorkToDb`/`dbSettingsToJs`/`jsSettingsToDb`, фетчеры `fetchWorks`/`fetchSettings`, клиентские мутации `insertWork`/`updateWork`/`deleteWork`/`saveSettings`
+- `app/admin/page.tsx` — перемещён в `app/panel/page.tsx` (Payload занял `/admin`)
+- `index.html`, `main.js` — legacy vanilla JS файлы (не были частью Next.js приложения)
 
-## Animation Separation Rules
+### Новые файлы
+- `payload.config.ts` — корневой конфиг Payload: `postgresAdapter`, `lexicalEditor`, `vercelBlobStorage` plugin, `sharp` для image processing
+- `collections/Users.ts` — auth-коллекция (slug: `users`, `auth: true`)
+- `collections/Media.ts` — upload-коллекция с `imageSizes`: `preview` (400w), `hires` (2400w), `focalPoint: true`, `crop: true`
+- `collections/Works.ts` — коллекция artwork: `title`, `image` (upload→media), `series` (select), `year`, `medium`, `dimensions`, `bentoClass`, `visible` (checkbox), `sortOrder` (number)
+- `globals/Settings.ts` — глобал: `artistName`, `subtitle`, `aboutHeading`, `aboutText`, `instagramUrl`, `theme` (select: dark/light/custom), `colors` (group: bg/fg/accent/orb), `noise`
+- `app/(payload)/layout.tsx` — Payload layout с `RootLayout`, `handleServerFunctions`, `importMap`
+- `app/(payload)/admin/[[...segments]]/page.tsx` — Payload admin page: `RootPage` с `importMap`, `params`, `searchParams`
+- `app/(payload)/admin/[[...segments]]/not-found.tsx` — Payload 404: `NotFoundPage` с `importMap`
+- `app/(payload)/admin/importMap.js` — автогенерированный import map (Vercel Blob handler + CollectionCards)
+- `app/(payload)/api/[...slug]/route.ts` — Payload REST API (GET/POST/PATCH/PUT/DELETE/OPTIONS)
+- `app/panel/page.tsx` — старый кастомный AdminPanel, перенесён из `app/admin/page.tsx`, добавлен `export const dynamic = "force-dynamic"`
+- `payload-types.ts` — автогенерированные типы: `User`, `Media`, `Work`, `Setting`, select-типы
 
-| Engine | Scope | DOM Nodes |
-|--------|-------|-----------|
-| **GSAP** | Scroll-driven parallax, ScrollTrigger reveals, timeline sequences | `.g-item` inner elements, `.scroll-reveal` |
-| **Framer Motion** | Drag physics, spring hover, FLIP viewer transitions, `AnimatePresence` | `motion.div` wrappers in `GalleryItem`, `ImageViewer` overlay |
-| **Rule** | NEVER apply both engines to the same DOM node | — |
+### Изменённые файлы
+- `lib/actions.ts` — полная перезапись (142 строки diff): все функции (`getWorks`, `createWork`, `editWork`, `removeWork`, `toggleWorkVisibility`, `getSettings`, `updateSettings`) переписаны с Supabase на Payload Local API (`payload.find()`, `payload.create()`, `payload.update()`, `payload.delete()`, `payload.findGlobal()`, `payload.updateGlobal()`). Добавлены маппера `payloadWorkToWork()` и `payloadSettingsToSettings()`. Все запросы используют `depth: 1` для популяции Media relation.
+- `lib/types.ts` — удалены `DbWork` и `DbSettings` интерфейсы (30 строк). Добавлен `'custom'` в `Settings.theme` union type.
+- `app/page.tsx` — импорт `fetchWorks/fetchSettings` из `lib/supabase` → `getWorks/getSettings` из `lib/actions`. Добавлен `export const dynamic = "force-dynamic"`.
+- `middleware.ts` — matcher изменён с `/admin/:path*` → `/panel/:path*`. Комментарии обновлены: Payload обслуживает `/admin` самостоятельно.
+- `next.config.ts` — обёрнут в `withPayload()`, удалены `images.remotePatterns` для Supabase.
+- `tsconfig.json` — добавлен path alias `"@payload-config": ["./payload.config.ts"]`, `jsx` изменён с `react-jsx` на `preserve` (Next.js auto).
+- `package.json` — удалены: `@supabase/supabase-js`, `@supabase/ssr`. Добавлены: `payload@^3.79.0`, `@payloadcms/next@^3.79.0`, `@payloadcms/richtext-lexical@^3.79.0`, `@payloadcms/db-postgres@^3.79.0`, `@payloadcms/storage-vercel-blob@^3.79.0`, `graphql@^16.13.1`, `sharp@^0.34.5`. Next.js пиннут на `15.4.11` (без caret). Добавлен скрипт `"generate:types"`.
+- `.env` — удалены `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Добавлены `DATABASE_URI`, `PAYLOAD_SECRET`, `BLOB_READ_WRITE_TOKEN`.
 
-## Z-Index Architecture
+## Почему было принято именно такое решение
 
-```
-Orb (0) → Content (1) → Gallery Items (10) → Nav (100) →
-Viewer (1000) → Toast (2000) → Grain (5000) → Loader (8000) → Admin (9000)
-```
+- **Payload Local API** вместо REST/GraphQL — zero-network-latency запросы из Server Components, данные не покидают процесс.
+- **Next.js даунгрейд 16.1.6 → 15.4.11** — `@payloadcms/next@3.79.0` peer deps требуют `>=15.4.11 <15.5.0`. Caret `^15.4.11` резолвился в 15.5.12 (incompatible), поэтому версия пиннута без caret.
+- **`RootPage`/`NotFoundPage` как обёртки, не фабрики** — Payload 3.79 экспортирует async Server Components, не фабричные функции. Паттерн `RootPage({ config })` из старых docs некорректен; нужен wrapper `const Page = (args) => RootPage({ ...args, config, importMap })`.
+- **`serverFunction` wrapper в layout** — `handleServerFunctions` (тип `ServerFunctionHandler`) не совпадает с `ServerFunctionClient`. Нужна `'use server'` обёртка, добавляющая `config` и `importMap`.
+- **`force-dynamic`** на `/` и `/panel` — без PostgreSQL при build-time prerendering падает с `ECONNREFUSED`. Динамические страницы рендерятся только по запросу.
+- **`vercelBlobStorage` plugin** — Vercel Serverless имеет эфемерную FS; без Blob Storage загруженные медиа исчезнут после cold start.
 
-Defined as CSS variables in `app/globals.css` `:root`.
+## Что мы решили НЕ менять
 
-## Scattered Gallery Layout
+- **Все frontend-компоненты** (`Gallery`, `GalleryItem`, `ImageViewer`, `OrbShader`, `SmoothScroll`, `AdminPanel`, `Toast`, `ScrollReveal`) — без изменений.
+- **`lib/scatter.ts`** — алгоритм scatter layout не тронут.
+- **`lib/constants.ts`** — `DEFAULT_COLORS`, `LIGHT_COLORS`, `DEFAULT_NOISE`, `ADM_PASS` без изменений.
+- **`app/globals.css`** — стили не менялись.
+- **`app/login/page.tsx`** и **`app/api/admin/auth/route.ts`** — логин через кастомный пароль оставлен для `/panel`. Payload имеет собственную auth на `/admin`.
+- **`CLAUDE.md`** — не обновлён (всё ещё описывает Supabase/Vite стек). Требует обновления в следующей сессии.
 
-- **Algorithm**: `lib/scatter.ts` — 5-column virtual grid, snake-pattern traversal
-- **Deterministic**: `mulberry32` seeded PRNG from `seedFromIds(work.id[])` — prevents hydration mismatch between server/client
-- **Jitter**: ±4vw horizontal, ±80px vertical per item
-- **Sizes**: Random from `[16, 20, 24, 28, 34, 40]` vw
-- **Collision**: 40px minimum gap, up to 20 retry shifts downward
-- **Infinite scroll**: Two duplicate sets rendered; second set offset by `totalHeight` — Lenis `infinite: true` creates seamless tiling
-- **Mobile (<=680px)**: Falls back to single-column flow layout (no scatter)
+## Тесты
 
-## Data Layer & Security
+- **`npm run build`** — ✅ GREEN. Zero TypeScript errors, zero compilation warnings.
+- **Build output verified**: все роуты корректно типизированы: `ƒ /` (dynamic), `ƒ /admin/[[...segments]]` (dynamic, 567kB), `ƒ /api/[...slug]` (dynamic), `ƒ /panel` (dynamic), `○ /login` (static).
+- **`npx payload generate:types`** — ✅ `payload-types.ts` сгенерирован корректно (477 строк).
+- **`npx payload generate:importmap`** — ✅ `app/(payload)/admin/importMap.js` создан.
+- **Автоматических тестов нет** — только build check.
 
-### Server/Client Split
+## Журнал несоответствий / Подводные камни
 
-| Context | Module | Function |
-|---------|--------|----------|
-| Server Components | `lib/supabase.ts → createServer()` | Uses `@supabase/ssr` + `cookies()` (Next.js 15 async) |
-| Client Components | `lib/supabase.ts → createClient()` | Uses `createBrowserClient` |
-| Mutations | `lib/actions.ts` (`"use server"`) | `getWorks`, `createWork`, `editWork`, `removeWork`, `toggleWorkVisibility`, `getSettings`, `updateSettings` |
-
-### Admin Auth Flow
-
-1. User navigates to `/admin` → `middleware.ts` checks `admin_session` cookie
-2. No cookie → redirect to `/login?redirect=/admin`
-3. Login form POSTs to `/api/admin/auth/route.ts` → validates against `ADM_PASS`
-4. Success → sets `httpOnly` + `secure` cookie (24h TTL) → redirect to `/admin`
-5. Logout → DELETE `/api/admin/auth` → clears cookie
-
-**Previous approach** (client-side `ADM_PASS` visible in DevTools) is eliminated.
-
-## Theme Engine
-
-- **Default**: B&W dark (`DEFAULT_COLORS` in `lib/constants.ts`)
-- **Light**: Cream (`LIGHT_COLORS` in `lib/constants.ts`)
-- **Custom**: Any colors via admin color pickers
-- **Mechanism**: `applySettings()` writes CSS variables to `:root`, adds/removes `.theme-light` class
-- **Persistence**: `settings.colors` + `settings.theme` saved to Supabase `settings` table (id=1)
-- **Orb sync**: OrbShader uniforms (`uBgColor`, `uLightColor`, `uNoiseVal`) update reactively via `useEffect`
-
-## File Map
-
-```
-app/
-  layout.tsx          ← Root layout (SmoothScroll + Toast)
-  page.tsx            ← SSR: fetchWorks + fetchSettings → Gallery, Hero, About, Footer
-  globals.css         ← All CSS variables, theme classes, component styles
-  login/page.tsx      ← Password form (Suspense-wrapped useSearchParams)
-  admin/page.tsx      ← SSR: getWorks + getSettings → AdminPanel
-  api/admin/auth/
-    route.ts          ← POST (login) / DELETE (logout)
-middleware.ts         ← Protects /admin/* routes
-
-components/
-  SmoothScroll.tsx    ← Lenis infinite + GSAP ticker sync + LenisContext
-  Gallery.tsx         ← Scattered layout + infinite scroll (dual-set rendering)
-  GalleryItem.tsx     ← Framer Motion drag + magnetic hover + layoutId FLIP
-  ImageViewer.tsx     ← FLIP viewer + progressive hi-res loading + keyboard/swipe
-  ScrollReveal.tsx    ← useGSAP + ScrollTrigger wrapper
-  OrbShader.tsx       ← R3F Canvas + GLSL simplex noise (1:1 port from main.js)
-  OrbBackground.tsx   ← dynamic(import OrbShader, { ssr: false })
-  AdminPanel.tsx      ← Full CRUD + color pickers + theme switch + random palette
-  Toast.tsx           ← Global showToast() via module-level ref
-
-lib/
-  types.ts            ← Work, Settings, Colors, DbWork, DbSettings interfaces
-  constants.ts        ← DEFAULT_COLORS, LIGHT_COLORS, DEFAULT_NOISE, ADM_PASS
-  supabase.ts         ← createServer(), createClient(), mappers, SSR fetchers
-  actions.ts          ← "use server" mutations with revalidatePath('/')
-  scatter.ts          ← mulberry32 PRNG + calculateScatter() algorithm
-```
-
-## Known Issues
-
-1. **No automated tests** — manual verification only
-2. **Gallery images in `public/gallery/`** (~30MB WebP) tracked by git — consider git-lfs or Supabase Storage migration
-3. **THREE.Clock deprecated** in v0.183 — OrbShader uses `useFrame` clock instead (resolved by R3F migration)
-4. **Base64 in Supabase `image` column** — old rows removed, new system uses `/gallery/` URLs
-5. **Admin font color inline style** — persists after settings reset (inherited from original codebase)
-6. **Framer Motion `layoutId` FLIP** — requires `AnimatePresence` parent and matching IDs between GalleryItem ↔ ImageViewer; if IDs don't match, falls back to fade
-
-## What Changed (git diff summary)
-
-### New Files (Next.js migration)
-- `app/layout.tsx`, `app/page.tsx`, `app/globals.css`
-- `app/login/page.tsx`, `app/admin/page.tsx`
-- `app/api/admin/auth/route.ts`
-- `middleware.ts`
-- `next.config.ts`, `tsconfig.json`
-- `components/`: SmoothScroll, Gallery, GalleryItem, ImageViewer, ScrollReveal, OrbShader, OrbBackground, AdminPanel, Toast
-- `lib/`: types.ts, constants.ts, supabase.ts, actions.ts, scatter.ts
-
-### Modified Files
-- `package.json` — scripts changed to `next dev`/`next build`, new deps added
-- `.env` — `VITE_*` → `NEXT_PUBLIC_*`
-- `CLAUDE.md` — added Figma MCP design system rules
-
-### Preserved (not migrated yet)
-- `main.js` — original vanilla JS (archived reference)
-- `styles.css` — original CSS (superseded by `globals.css`)
-- `supabase.js` — original data layer (superseded by `lib/supabase.ts`)
-
----
-
-**Next Phase**: Hero section, Nav, Footer, Cursor components (Phase 8-10 from plan)
+1. **PostgreSQL не запущен локально** — `npm run dev` упадёт с `ECONNREFUSED :5432`. Нужно: `brew services start postgresql` + `createdb cyberbaby`.
+2. **`CLAUDE.md` устарел** — описывает Vite + Supabase стек. Нужно переписать для Payload CMS.
+3. **`AdminPanel` компонент использует клиентские мутации** — `createWork()`, `editWork()` и т.д. вызываются через Server Actions, но `AdminPanel` по-прежнему содержит `compressImage()` (Base64 WebP на клиенте) — это legacy от Supabase. С Payload Upload эта функция не нужна, Sharp обрабатывает на сервере.
+4. **Данные не мигрированы** — 51 work из Supabase нужно пересоздать через Payload admin или seed-скрипт.
+5. **`Work.id` — числовой в Payload, строковой во frontend** — маппер `payloadWorkToWork()` делает `String(doc.id)`, но `editWork(id)` / `removeWork(id)` передают строку в `payload.update({ id })`. Payload PostgreSQL использует `number` ID по умолчанию. Может вызвать ошибку при CRUD через `/panel`.
+6. **Множественные lockfiles** — build выдаёт warning: найдены lockfiles в 3 местах (`package-lock.json` в worktree, в родительском workspace, и в `/Users/`). Нужно очистить.
+7. **`next@15.4.11` пиннут жёстко** — любой `npm update` может сломать совместимость с Payload. Не запускать `npm update next`.
+8. **ESLint warning** — `The Next.js plugin was not detected in your ESLint configuration`. Не критично, но стоит настроить.

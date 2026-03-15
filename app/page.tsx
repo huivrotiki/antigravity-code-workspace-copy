@@ -1,14 +1,16 @@
-import { fetchWorks, fetchSettings } from "@/lib/supabase";
+import { getWorks, getSettings } from "@/lib/actions";
 import type { Work, Settings } from "@/lib/types";
 import { Gallery } from "@/components/Gallery";
 import { OrbBackground } from "@/components/OrbBackground";
+
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
   let works: Work[] = [];
   let settings: Settings | null = null;
 
   try {
-    [works, settings] = await Promise.all([fetchWorks(), fetchSettings()]);
+    [works, settings] = await Promise.all([getWorks(), getSettings()]);
   } catch (error) {
     console.error("Failed to fetch data:", error);
   }
