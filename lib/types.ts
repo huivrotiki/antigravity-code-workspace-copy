@@ -21,6 +21,44 @@ export interface Colors {
   orb: string;
 }
 
+/** ShaderGradient sphere configuration — all props from shadergradient.co */
+export interface ShaderGradientConfig {
+  animate: "on" | "off";
+  brightness: number;
+  cAzimuthAngle: number;
+  cDistance: number;
+  cPolarAngle: number;
+  cameraZoom: number;
+  color1: string;
+  color2: string;
+  color3: string;
+  envPreset: "city" | "dawn" | "lobby";
+  grain: "on" | "off";
+  lightType: "3d" | "env";
+  pixelDensity: number;
+  fov: number;
+  positionX: number;
+  positionY: number;
+  positionZ: number;
+  range: "enabled" | "disabled";
+  rangeEnd: number;
+  rangeStart: number;
+  reflection: number;
+  rotationX: number;
+  rotationY: number;
+  rotationZ: number;
+  shader: "defaults" | "positionMix" | "holeLight" | "comet" | "snakeLight";
+  type: "sphere" | "plane" | "waterPlane";
+  uAmplitude: number;
+  uDensity: number;
+  uFrequency: number;
+  uSpeed: number;
+  uStrength: number;
+  uTime: number;
+  wireframe: boolean;
+  zoomOut: boolean;
+}
+
 export interface Settings {
   artistName: string;
   subtitle: string;
@@ -29,5 +67,6 @@ export interface Settings {
   instagramUrl: string;
   colors: Colors;
   noise: number;
-  theme: 'dark' | 'light' | 'custom';
+  theme: "dark" | "light" | "custom";
+  shaderGradient: ShaderGradientConfig;
 }

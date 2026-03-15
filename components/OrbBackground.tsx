@@ -1,23 +1,22 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import type { Colors } from "@/lib/types";
+import type { ShaderGradientConfig } from "@/lib/types";
 
-// Dynamic import with SSR disabled — Three.js requires browser APIs
+// Dynamic import with SSR disabled — Three.js / R3F require browser APIs
 const OrbCanvas = dynamic(() => import("./OrbShader"), {
   ssr: false,
-  loading: () => null, // No flash — just renders when ready
+  loading: () => null,
 });
 
 interface OrbBackgroundProps {
-  colors?: Colors;
-  noise?: number;
+  shaderConfig?: ShaderGradientConfig;
 }
 
-export function OrbBackground({ colors, noise }: OrbBackgroundProps) {
+export function OrbBackground({ shaderConfig }: OrbBackgroundProps) {
   return (
     <div className="orb-bg">
-      <OrbCanvas colors={colors} noise={noise} />
+      <OrbCanvas shaderConfig={shaderConfig} />
     </div>
   );
 }

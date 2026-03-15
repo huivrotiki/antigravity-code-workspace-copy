@@ -38,11 +38,8 @@ export default async function Home() {
     <main className={settings?.theme === "light" ? "theme-light" : ""}>
       {/* Dynamic CSS vars from Payload Settings */}
       {cssVarsOverride && <style>{cssVarsOverride}</style>}
-      {/* WebGL Orb — z-index: 0, behind everything */}
-      <OrbBackground
-        colors={settings?.colors}
-        noise={settings?.noise}
-      />
+      {/* ShaderGradient Sphere — z-index: 0, behind everything */}
+      <OrbBackground shaderConfig={settings?.shaderGradient} />
 
       {/* Hero */}
       <section className="hero">
