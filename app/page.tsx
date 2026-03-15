@@ -5,6 +5,21 @@ import { OrbBackground } from "@/components/OrbBackground";
 
 export const dynamic = "force-dynamic";
 
+/** Validate hex color to prevent injection */
+function sanitizeHex(val: string): string {
+  return /^#[0-9a-fA-F]{3,8}$/.test(val) ? val : "";
+}
+
+/** Build inline CSS vars override from Payload settings */
+function buildCssVars(colors: Settings["colors"]): string {
+  const bg = sanitizeHex(colors.bg);
+  const fg = sanitizeHex(colors.fg);
+  const accent = sanitizeHex(colors.accent);
+  const orb = sanitizeHex(colors.orb);
+  if (!bg && !fg && !accent && !orb) return "";
+  return `:root {${bg ? ` --bg: ${bg};` : ""}${fg ? ` --fg: ${fg};` : ""}${accent ? ` --accent: ${accent};` : ""}${orb ? ` --orb: ${orb};` : ""} }`;
+}
+
 export default async function Home() {
   let works: Work[] = [];
   let settings: Settings | null = null;
@@ -15,8 +30,14 @@ export default async function Home() {
     console.error("Failed to fetch data:", error);
   }
 
+  const cssVarsOverride = settings?.colors
+    ? buildCssVars(settings.colors)
+    : "";
+
   return (
-    <main>
+    <main className={settings?.theme === "light" ? "theme-light" : ""}>
+      {/* Dynamic CSS vars from Payload Settings */}
+      {cssVarsOverride && <style>{cssVarsOverride}</style>}
       {/* WebGL Orb — z-index: 0, behind everything */}
       <OrbBackground
         colors={settings?.colors}
