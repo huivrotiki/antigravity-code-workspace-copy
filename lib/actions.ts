@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { getPayload } from "payload";
 import config from "@payload-config";
 import type { Work, Settings } from "./types";
-import { DEFAULT_COLORS, DEFAULT_NOISE } from "./constants";
+import { DEFAULT_COLORS, DEFAULT_NOISE, DEFAULT_SHADER_CONFIG } from "./constants";
 
 // ── Mapper: Payload doc → frontend Work ──
 
@@ -42,6 +42,10 @@ function payloadSettingsToSettings(doc: any): Settings {
     },
     noise: doc.noise ?? DEFAULT_NOISE,
     theme: doc.theme || "dark",
+    shaderGradient: {
+      ...DEFAULT_SHADER_CONFIG,
+      ...(doc.shaderGradient || {}),
+    },
   };
 }
 

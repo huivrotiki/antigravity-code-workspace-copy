@@ -2,17 +2,10 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "vite-frontend",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["vite"],
-      "port": 5173
-    },
-    {
-      "name": "express-api",
-      "runtimeExecutable": "npx",
-      "runtimeArgs": ["nodemon", "server.js"],
-      "port": 3000,
-      "autoPort": false
+      "name": "nextjs-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
     }
   ]
 }
