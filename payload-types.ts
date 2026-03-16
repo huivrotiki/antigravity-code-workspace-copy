@@ -427,6 +427,72 @@ export interface Setting {
     orb?: string | null;
   };
   noise?: number | null;
+  /**
+   * Configure the background 3D sphere. See shadergradient.co for visual editor.
+   */
+  shaderGradient?: {
+    animate?: ('on' | 'off') | null;
+    type?: ('sphere' | 'plane' | 'waterPlane') | null;
+    shader?: ('defaults' | 'positionMix' | 'holeLight' | 'comet' | 'snakeLight') | null;
+    /**
+     * Primary color (hex)
+     */
+    color1?: string | null;
+    /**
+     * Secondary color (hex)
+     */
+    color2?: string | null;
+    /**
+     * Tertiary color (hex)
+     */
+    color3?: string | null;
+    envPreset?: ('city' | 'dawn' | 'lobby') | null;
+    lightType?: ('3d' | 'env') | null;
+    brightness?: number | null;
+    grain?: ('on' | 'off') | null;
+    cAzimuthAngle?: number | null;
+    cPolarAngle?: number | null;
+    cDistance?: number | null;
+    cameraZoom?: number | null;
+    fov?: number | null;
+    pixelDensity?: number | null;
+    positionX?: number | null;
+    positionY?: number | null;
+    positionZ?: number | null;
+    rotationX?: number | null;
+    rotationY?: number | null;
+    rotationZ?: number | null;
+    /**
+     * Deformation amplitude
+     */
+    uAmplitude?: number | null;
+    /**
+     * Noise density
+     */
+    uDensity?: number | null;
+    /**
+     * Noise frequency
+     */
+    uFrequency?: number | null;
+    /**
+     * Animation speed
+     */
+    uSpeed?: number | null;
+    /**
+     * Deformation strength
+     */
+    uStrength?: number | null;
+    /**
+     * Time offset
+     */
+    uTime?: number | null;
+    range?: ('enabled' | 'disabled') | null;
+    rangeStart?: number | null;
+    rangeEnd?: number | null;
+    reflection?: number | null;
+    wireframe?: boolean | null;
+    zoomOut?: boolean | null;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -450,6 +516,44 @@ export interface SettingsSelect<T extends boolean = true> {
         orb?: T;
       };
   noise?: T;
+  shaderGradient?:
+    | T
+    | {
+        animate?: T;
+        type?: T;
+        shader?: T;
+        color1?: T;
+        color2?: T;
+        color3?: T;
+        envPreset?: T;
+        lightType?: T;
+        brightness?: T;
+        grain?: T;
+        cAzimuthAngle?: T;
+        cPolarAngle?: T;
+        cDistance?: T;
+        cameraZoom?: T;
+        fov?: T;
+        pixelDensity?: T;
+        positionX?: T;
+        positionY?: T;
+        positionZ?: T;
+        rotationX?: T;
+        rotationY?: T;
+        rotationZ?: T;
+        uAmplitude?: T;
+        uDensity?: T;
+        uFrequency?: T;
+        uSpeed?: T;
+        uStrength?: T;
+        uTime?: T;
+        range?: T;
+        rangeStart?: T;
+        rangeEnd?: T;
+        reflection?: T;
+        wireframe?: T;
+        zoomOut?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

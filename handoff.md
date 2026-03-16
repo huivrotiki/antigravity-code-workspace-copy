@@ -1,69 +1,88 @@
-# Отчет о сессии (Handoff) — Phase 2: Supabase → Payload CMS 3.x
+# Отчет о сессии (Handoff) — Phase 4: Original GLSL Orb + Diagonal Gallery
 
 ## Что изменилось
 
-### Удалённые файлы
-- `lib/supabase.ts` — 148 строк: `createServer()`, `createClient()`, маппера `dbWorkToJs`/`jsWorkToDb`/`dbSettingsToJs`/`jsSettingsToDb`, фетчеры `fetchWorks`/`fetchSettings`, клиентские мутации `insertWork`/`updateWork`/`deleteWork`/`saveSettings`
-- `app/admin/page.tsx` — перемещён в `app/panel/page.tsx` (Payload занял `/admin`)
-- `index.html`, `main.js` — legacy vanilla JS файлы (не были частью Next.js приложения)
+### Коммит `ad5f6b9` — Восстановление оригинального GLSL орба + диагональная галерея (6 файлов, +416/-276)
 
-### Новые файлы
-- `payload.config.ts` — корневой конфиг Payload: `postgresAdapter`, `lexicalEditor`, `vercelBlobStorage` plugin, `sharp` для image processing
-- `collections/Users.ts` — auth-коллекция (slug: `users`, `auth: true`)
-- `collections/Media.ts` — upload-коллекция с `imageSizes`: `preview` (400w), `hires` (2400w), `focalPoint: true`, `crop: true`
-- `collections/Works.ts` — коллекция artwork: `title`, `image` (upload→media), `series` (select), `year`, `medium`, `dimensions`, `bentoClass`, `visible` (checkbox), `sortOrder` (number)
-- `globals/Settings.ts` — глобал: `artistName`, `subtitle`, `aboutHeading`, `aboutText`, `instagramUrl`, `theme` (select: dark/light/custom), `colors` (group: bg/fg/accent/orb), `noise`
-- `app/(payload)/layout.tsx` — Payload layout с `RootLayout`, `handleServerFunctions`, `importMap`
-- `app/(payload)/admin/[[...segments]]/page.tsx` — Payload admin page: `RootPage` с `importMap`, `params`, `searchParams`
-- `app/(payload)/admin/[[...segments]]/not-found.tsx` — Payload 404: `NotFoundPage` с `importMap`
-- `app/(payload)/admin/importMap.js` — автогенерированный import map (Vercel Blob handler + CollectionCards)
-- `app/(payload)/api/[...slug]/route.ts` — Payload REST API (GET/POST/PATCH/PUT/DELETE/OPTIONS)
-- `app/panel/page.tsx` — старый кастомный AdminPanel, перенесён из `app/admin/page.tsx`, добавлен `export const dynamic = "force-dynamic"`
-- `payload-types.ts` — автогенерированные типы: `User`, `Media`, `Work`, `Setting`, select-типы
+**`components/NeonOrb.tsx`** (новый, 271 строк) — порт оригинального GLSL fragment shader из vanilla JS проекта (`competent-fermi` worktree):
+- `PlaneGeometry(2,2)` + `OrthographicCamera` — fullscreen 2D shader plane
+- 4-октавный FBM simplex noise формирует органическую blob-форму (`contour = 0.55 + sin/cos/noise`)
+- Mouse-reactive vortex: `exp(-md*1.7)*0.30` pull distortion, smooth lerp 0.07 per frame
+- Lighting model: `uBgColor` (#060606) + `uLightColor` (#e8e4df) с top glow, side mix, low shadow
+- Bright core: `smoothstep(0.4, 0.0, r)` + vortex darkening at cursor position
+- Film grain: `fract(sin(dot()))` в shader
+- Scroll parallax: `translateY(scrollY * -0.08)` + `blur(0→4px)` через vanilla JS scroll listener
+- Cleanup: `cancelAnimationFrame`, `renderer.dispose()`, `mat.dispose()`, `geo.dispose()`
 
-### Изменённые файлы
-- `lib/actions.ts` — полная перезапись (142 строки diff): все функции (`getWorks`, `createWork`, `editWork`, `removeWork`, `toggleWorkVisibility`, `getSettings`, `updateSettings`) переписаны с Supabase на Payload Local API (`payload.find()`, `payload.create()`, `payload.update()`, `payload.delete()`, `payload.findGlobal()`, `payload.updateGlobal()`). Добавлены маппера `payloadWorkToWork()` и `payloadSettingsToSettings()`. Все запросы используют `depth: 1` для популяции Media relation.
-- `lib/types.ts` — удалены `DbWork` и `DbSettings` интерфейсы (30 строк). Добавлен `'custom'` в `Settings.theme` union type.
-- `app/page.tsx` — импорт `fetchWorks/fetchSettings` из `lib/supabase` → `getWorks/getSettings` из `lib/actions`. Добавлен `export const dynamic = "force-dynamic"`.
-- `middleware.ts` — matcher изменён с `/admin/:path*` → `/panel/:path*`. Комментарии обновлены: Payload обслуживает `/admin` самостоятельно.
-- `next.config.ts` — обёрнут в `withPayload()`, удалены `images.remotePatterns` для Supabase.
-- `tsconfig.json` — добавлен path alias `"@payload-config": ["./payload.config.ts"]`, `jsx` изменён с `react-jsx` на `preserve` (Next.js auto).
-- `package.json` — удалены: `@supabase/supabase-js`, `@supabase/ssr`. Добавлены: `payload@^3.79.0`, `@payloadcms/next@^3.79.0`, `@payloadcms/richtext-lexical@^3.79.0`, `@payloadcms/db-postgres@^3.79.0`, `@payloadcms/storage-vercel-blob@^3.79.0`, `graphql@^16.13.1`, `sharp@^0.34.5`. Next.js пиннут на `15.4.11` (без caret). Добавлен скрипт `"generate:types"`.
-- `.env` — удалены `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`. Добавлены `DATABASE_URI`, `PAYLOAD_SECRET`, `BLOB_READ_WRITE_TOKEN`.
+**`components/OrbBackground.tsx`** — переписан: `dynamic(() => import("./NeonOrb"))` вместо `import("./OrbShader")`. Props изменены: `shaderConfig?: ShaderGradientConfig` → `colors?: Colors, noise?: number`.
+
+**`app/page.tsx`** — `<OrbBackground shaderConfig={settings?.shaderGradient} />` → `<OrbBackground colors={settings?.colors} noise={settings?.noise} />`.
+
+**`components/Gallery.tsx`** — рефакторинг:
+- Scatter layout (`gallery-wrap` + `gallery-scattered`) → CSS Grid `.dgallery`
+- `IntersectionObserver` для `.ns-reveal` элементов: `threshold: 0.1`, `rootMargin: "0px 0px -8% 0px"`
+- Series filter bar с `.sb-btn` кнопками внутри `.series-header`
+
+**`components/GalleryItem.tsx`** — упрощён:
+- Убраны Framer Motion magnetic hover + GSAP
+- CSS-only: `.dg-item`, `.dg-label` (title + idx), `.dg-line` (hover underline)
+- `data-side` attr для ns-reveal directional offset
+
+**`app/globals.css`** — диагональная сетка + фоны:
+- `.dgallery` — CSS Grid `grid-template-columns: minmax(0, 1.16fr) minmax(0, 0.72fr)` с `nth-child(4n+N)` stagger
+- `.dg-item img` — `filter: brightness(0.85) contrast(1.05)`, `aspect-ratio: 1.55 / 1`
+- `.ns-reveal` / `.ns-reveal.in` — blur(12px) + translateY(72px) + scale(0.975) → clean
+- `background: var(--bg)` добавлен: `.series-section`, `.series-bar`, `.dgallery`, `.about`, `.contact`, `.footer`
+- Mobile: `@media (max-width: 980px)` — single column, no stagger
+
+### Предыдущие коммиты (из прошлых сессий)
+
+- `0c98ecd` — Реставрация дизайн-системы (nav blend-mode, hero parallax, dual grain, loader, cursor)
+- `65f9abc` — Filesystem fallback для gallery images
 
 ## Почему было принято именно такое решение
 
-- **Payload Local API** вместо REST/GraphQL — zero-network-latency запросы из Server Components, данные не покидают процесс.
-- **Next.js даунгрейд 16.1.6 → 15.4.11** — `@payloadcms/next@3.79.0` peer deps требуют `>=15.4.11 <15.5.0`. Caret `^15.4.11` резолвился в 15.5.12 (incompatible), поэтому версия пиннута без caret.
-- **`RootPage`/`NotFoundPage` как обёртки, не фабрики** — Payload 3.79 экспортирует async Server Components, не фабричные функции. Паттерн `RootPage({ config })` из старых docs некорректен; нужен wrapper `const Page = (args) => RootPage({ ...args, config, importMap })`.
-- **`serverFunction` wrapper в layout** — `handleServerFunctions` (тип `ServerFunctionHandler`) не совпадает с `ServerFunctionClient`. Нужна `'use server'` обёртка, добавляющая `config` и `importMap`.
-- **`force-dynamic`** на `/` и `/panel` — без PostgreSQL при build-time prerendering падает с `ECONNREFUSED`. Динамические страницы рендерятся только по запросу.
-- **`vercelBlobStorage` plugin** — Vercel Serverless имеет эфемерную FS; без Blob Storage загруженные медиа исчезнут после cold start.
+- **Raw Three.js вместо ShaderGradient** — оригинальный фон не 3D-сфера, а 2D fullscreen fragment shader с simplex noise FBM. ShaderGradient library не поддерживает custom GLSL injection, поэтому невозможно воспроизвести organic blob + mouse vortex через их API.
+- **CSS Grid вместо scatter** — scatter layout требовал JS для absolute positioning; CSS Grid с `nth-child(4n+N)` воспроизводит диагональный stagger чисто через CSS.
+- **`background: var(--bg)` на секциях контента** — orb `position: fixed` с `z-index: 0` виден через прозрачные секции. Solid background создаёт эффект "занавеса" — orb виден только в hero viewport.
+- **IntersectionObserver вместо GSAP ScrollTrigger для галереи** — lighter footprint, не конфликтует с Lenis smooth scroll. GSAP ScrollReveal оставлен для about/contact секций.
 
 ## Что мы решили НЕ менять
 
-- **Все frontend-компоненты** (`Gallery`, `GalleryItem`, `ImageViewer`, `OrbShader`, `SmoothScroll`, `AdminPanel`, `Toast`, `ScrollReveal`) — без изменений.
-- **`lib/scatter.ts`** — алгоритм scatter layout не тронут.
-- **`lib/constants.ts`** — `DEFAULT_COLORS`, `LIGHT_COLORS`, `DEFAULT_NOISE`, `ADM_PASS` без изменений.
-- **`app/globals.css`** — стили не менялись.
-- **`app/login/page.tsx`** и **`app/api/admin/auth/route.ts`** — логин через кастомный пароль оставлен для `/panel`. Payload имеет собственную auth на `/admin`.
-- **`CLAUDE.md`** — не обновлён (всё ещё описывает Supabase/Vite стек). Требует обновления в следующей сессии.
+- **`components/OrbShader.tsx`** — файл остался (не удалён), но не используется. ShaderGradient может пригодиться для альтернативных пресетов в будущем.
+- **`lib/constants.ts`** — `DEFAULT_SHADER_CONFIG` не изменён (используется ShaderGradientEditor в admin panel)
+- **`components/SmoothScroll.tsx`** — Lenis конфигурация не менялась
+- **`components/ImageViewer.tsx`** — clip-path viewer работает корректно
+- **`components/Loader.tsx`** — loader автоматически скрывается через 2s (`.out` class) и удаляется из DOM через 3s
+- **Sound toggle** — отложен
+- **`CLAUDE.md`** — по-прежнему описывает Vite + Supabase (устарел)
 
 ## Тесты
 
-- **`npm run build`** — ✅ GREEN. Zero TypeScript errors, zero compilation warnings.
-- **Build output verified**: все роуты корректно типизированы: `ƒ /` (dynamic), `ƒ /admin/[[...segments]]` (dynamic, 567kB), `ƒ /api/[...slug]` (dynamic), `ƒ /panel` (dynamic), `○ /login` (static).
-- **`npx payload generate:types`** — ✅ `payload-types.ts` сгенерирован корректно (477 строк).
-- **`npx payload generate:importmap`** — ✅ `app/(payload)/admin/importMap.js` создан.
-- **Автоматических тестов нет** — только build check.
+- `npm run build` — 0 TypeScript ошибок, 5 страниц сгенерированы
+- First Load JS: 50.1kB (без изменений — Three.js загружается через dynamic import)
+- Dev server preview: 51 gallery items, IntersectionObserver добавляет `.in` класс при скролле
+- GLSL orb: organic blob рендерится, film grain виден, mouse vortex работает
+- Gallery images: все 51 изображение загружаются через `next/image`
+- `npx vercel --prod` — deploy успешен за ~1m, aliased на https://cyberbaby.vercel.app
+- PR создан: https://github.com/huivrotiki/antigravity-code-workspace-copy/pull/6
 
 ## Журнал несоответствий / Подводные камни
 
-1. **PostgreSQL не запущен локально** — `npm run dev` упадёт с `ECONNREFUSED :5432`. Нужно: `brew services start postgresql` + `createdb cyberbaby`.
-2. **`CLAUDE.md` устарел** — описывает Vite + Supabase стек. Нужно переписать для Payload CMS.
-3. **`AdminPanel` компонент использует клиентские мутации** — `createWork()`, `editWork()` и т.д. вызываются через Server Actions, но `AdminPanel` по-прежнему содержит `compressImage()` (Base64 WebP на клиенте) — это legacy от Supabase. С Payload Upload эта функция не нужна, Sharp обрабатывает на сервере.
-4. **Данные не мигрированы** — 51 work из Supabase нужно пересоздать через Payload admin или seed-скрипт.
-5. **`Work.id` — числовой в Payload, строковой во frontend** — маппер `payloadWorkToWork()` делает `String(doc.id)`, но `editWork(id)` / `removeWork(id)` передают строку в `payload.update({ id })`. Payload PostgreSQL использует `number` ID по умолчанию. Может вызвать ошибку при CRUD через `/panel`.
-6. **Множественные lockfiles** — build выдаёт warning: найдены lockfiles в 3 местах (`package-lock.json` в worktree, в родительском workspace, и в `/Users/`). Нужно очистить.
-7. **`next@15.4.11` пиннут жёстко** — любой `npm update` может сломать совместимость с Payload. Не запускать `npm update next`.
-8. **ESLint warning** — `The Next.js plugin was not detected in your ESLint configuration`. Не критично, но стоит настроить.
+1. **Hero текст overflow** — `letter-spacing: clamp(8px, 2vw, 16px)` на "CYBERBABYANGLL" даёт overflow на узких viewport. Нужно уменьшить или добавить `overflow: hidden`.
+
+2. **Postgres reconnect spam** — `@payloadcms/db-postgres` генерирует `unhandledRejection` каждые 3-7 секунд при отсутствии БД. Timeout обходит для data fetching, но Payload middleware всё равно пытается подключиться.
+
+3. **Gallery images unstaged** — 102 файла в `public/gallery/` показаны как `M` в git status. Бинарные файлы перезаписаны из `~/Desktop/upscale/web_optimized`. Не закоммичены.
+
+4. **Legacy файлы не удалены из git** — `styles.css`, `supabase.js`, `three.min.js`, `vite.config.js` показаны как `D` (deleted) но не закоммичены.
+
+5. **`OrbShader.tsx` orphaned** — файл остался в проекте, но не импортируется. Можно удалить или оставить для admin ShaderGradient editor.
+
+6. **ShaderGradientEditor** (858 строк) — ссылается на `OrbShader.tsx` / ShaderGradient library. Если OrbShader удалён, editor нужно адаптировать или убрать.
+
+7. **Loader блокирует первые 2s** — `z-index: 9999`, `opacity: 1`. Preview screenshots нужно снимать после 3s паузы или после удаления loader из DOM.
+
+8. **`CLAUDE.md` устарел** — описывает Vite + Supabase стек. Нужно обновить для Next.js 15 + Payload CMS 3.x.
+
+9. **Vercel: gallery images ~50MB** — 51 пар webp+avif в `public/gallery/`. При масштабировании нужно мигрировать на Vercel Blob Storage.
