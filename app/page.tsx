@@ -2,6 +2,9 @@ import { getWorks, getSettings } from "@/lib/actions";
 import type { Work, Settings } from "@/lib/types";
 import { Gallery } from "@/components/Gallery";
 import { OrbBackground } from "@/components/OrbBackground";
+import NavBar from "@/components/NavBar";
+import HeroSection from "@/components/HeroSection";
+import { ScrollReveal } from "@/components/ScrollReveal";
 
 export const dynamic = "force-dynamic";
 
@@ -41,34 +44,39 @@ export default async function Home() {
       {/* ShaderGradient Sphere — z-index: 0, behind everything */}
       <OrbBackground shaderConfig={settings?.shaderGradient} />
 
-      {/* Hero */}
-      <section className="hero">
-        <h1>{settings?.artistName || "cyberbabyangll"}</h1>
-        <p className="sub">
-          {settings?.subtitle || "drawings \u00b7 paintings \u00b7 visions"}
-        </p>
-        <span className="scroll-label">scroll</span>
-      </section>
+      {/* Navigation — appears on scroll */}
+      <NavBar artistName={settings?.artistName} />
+
+      {/* Hero — scroll fade + entrance animations */}
+      <HeroSection
+        artistName={settings?.artistName}
+        subtitle={settings?.subtitle}
+      />
 
       {/* Gallery (client component: filter + scatter + viewer + physics) */}
       <Gallery works={works} />
 
       {/* About */}
-      <section className="about" id="about">
-        <h2>{settings?.aboutHeading || "About"}</h2>
-        <p>{settings?.aboutText || ""}</p>
-      </section>
+      <ScrollReveal>
+        <section className="about" id="about">
+          <div className="divider" />
+          <h2>{settings?.aboutHeading || "About"}</h2>
+          <p>{settings?.aboutText || ""}</p>
+        </section>
+      </ScrollReveal>
 
       {/* Contact */}
-      <section className="contact" id="contact">
-        <a
-          href={settings?.instagramUrl || "#"}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Instagram
-        </a>
-      </section>
+      <ScrollReveal delay={0.1}>
+        <section className="contact" id="contact">
+          <a
+            href={settings?.instagramUrl || "#"}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Instagram
+          </a>
+        </section>
+      </ScrollReveal>
 
       {/* Footer */}
       <footer className="footer">
@@ -78,7 +86,8 @@ export default async function Home() {
         </span>
       </footer>
 
-      {/* Grain overlay */}
+      {/* Grain overlays — dual layer system */}
+      <div className="grain" />
       <div className="g-grain" />
     </main>
   );

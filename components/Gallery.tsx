@@ -69,7 +69,7 @@ export function Gallery({ works }: GalleryProps) {
           className={`sb-btn ${activeSeries === "all" ? "active" : ""}`}
           onClick={() => setActiveSeries("all")}
         >
-          ALL
+          <span>ALL</span>
         </button>
         {allSeries.map((s) => (
           <button
@@ -77,7 +77,7 @@ export function Gallery({ works }: GalleryProps) {
             className={`sb-btn ${activeSeries === s ? "active" : ""}`}
             onClick={() => setActiveSeries(s)}
           >
-            {s.replace(/-/g, " ").toUpperCase()}
+            <span>{s.replace(/-/g, " ").toUpperCase()}</span>
           </button>
         ))}
       </div>

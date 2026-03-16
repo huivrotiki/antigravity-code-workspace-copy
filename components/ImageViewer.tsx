@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import type { Work } from "@/lib/types";
 import { useLenis } from "./SmoothScroll";
 
@@ -22,6 +22,11 @@ export function ImageViewer({
   );
   const [hiresLoaded, setHiresLoaded] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+
+  // Mouse parallax state
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [parallax, setParallax] = useState({ x: 0, y: 0 });
 
   const current = works[currentIndex];
 
@@ -39,7 +44,7 @@ export function ImageViewer({
   useEffect(() => {
     setHiresLoaded(false);
     if (current?.srcHires && current.srcHires !== current.src) {
-      const img = new Image();
+      const img = new window.Image();
       img.onload = () => setHiresLoaded(true);
       img.src = current.srcHires;
     }
@@ -48,7 +53,7 @@ export function ImageViewer({
   // Keyboard navigation
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") handleClose();
       if (e.key === "ArrowLeft") navigate(-1);
       if (e.key === "ArrowRight") navigate(1);
     };
@@ -63,6 +68,21 @@ export function ImageViewer({
     [works.length],
   );
 
+  // Close with animation
+  const handleClose = useCallback(() => {
+    setIsClosing(true);
+    setTimeout(() => onClose(), 400);
+  }, [onClose]);
+
+  // Mouse parallax in viewer
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    if (!stageRef.current) return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 6;
+    const y = ((e.clientY - rect.top) / rect.height - 0.5) * 6;
+    setParallax({ x, y });
+  }, []);
+
   // Touch swipe
   const [touchStart, setTouchStart] = useState<number | null>(null);
 
@@ -70,22 +90,23 @@ export function ImageViewer({
 
   return (
     <motion.div
-      className="viewer open"
+      className={`viewer open${isClosing ? " closing" : ""}`}
       style={{
-        opacity: 1,
-        visibility: "visible",
         backdropFilter: "blur(24px)",
+        clipPath: isClosing
+          ? "circle(0% at 50% 100%)"
+          : "circle(150% at 50% 100%)",
       }}
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.35 }}
+      initial={{ clipPath: "circle(0% at 50% 100%)", opacity: 0 }}
+      animate={{ clipPath: "circle(150% at 50% 100%)", opacity: 1 }}
+      exit={{ clipPath: "circle(0% at 50% 100%)", opacity: 0 }}
+      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) handleClose();
       }}
     >
       {/* Close */}
-      <button className="v-ui v-x" onClick={onClose}>
+      <button className="v-ui v-x" onClick={handleClose}>
         Close
       </button>
 
@@ -113,8 +134,11 @@ export function ImageViewer({
 
       {/* Stage */}
       <div
+        ref={stageRef}
         className={`v-stage ${isFullscreen ? "fullscreen" : ""}`}
         onDoubleClick={() => setIsFullscreen((f) => !f)}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => setParallax({ x: 0, y: 0 })}
         onTouchStart={(e) => setTouchStart(e.touches[0].clientX)}
         onTouchEnd={(e) => {
           if (touchStart === null) return;
@@ -123,36 +147,45 @@ export function ImageViewer({
           setTouchStart(null);
         }}
       >
-        <motion.img
-          key={current.id}
-          layoutId={`gallery-item-${current.id}`}
-          src={hiresLoaded ? current.srcHires : current.src}
-          alt={current.title}
-          className="v-img"
-          draggable={false}
-          style={{
-            maxWidth: isFullscreen ? "100%" : "85%",
-            maxHeight: isFullscreen ? "100dvh" : "85dvh",
-          }}
-          initial={{ scale: 0.9, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.85, opacity: 0 }}
-          transition={{
-            type: "spring",
-            stiffness: 200,
-            damping: 25,
-          }}
-        />
+        <AnimatePresence mode="wait">
+          <motion.img
+            key={current.id}
+            layoutId={`gallery-item-${current.id}`}
+            src={hiresLoaded ? current.srcHires : current.src}
+            alt={current.title}
+            className="v-img"
+            draggable={false}
+            style={{
+              maxWidth: isFullscreen ? "100%" : "85%",
+              maxHeight: isFullscreen ? "100dvh" : "85dvh",
+              x: parallax.x,
+              y: parallax.y,
+            }}
+            initial={{ scale: 0.85, opacity: 0, rotateY: -5 }}
+            animate={{ scale: 1, opacity: 1, rotateY: 0 }}
+            exit={{ scale: 0.85, opacity: 0, rotateY: 5 }}
+            transition={{
+              type: "spring",
+              stiffness: 200,
+              damping: 25,
+            }}
+          />
+        </AnimatePresence>
       </div>
 
       {/* Info bar */}
-      <div className="v-ui v-bot">
+      <motion.div
+        className="v-ui v-bot"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 0.6, y: 0 }}
+        transition={{ delay: 0.3, duration: 0.4 }}
+      >
         <div className="vt">{current.title}</div>
         <div className="vc">
           {String(currentIndex + 1).padStart(2, "0")} /{" "}
           {String(works.length).padStart(2, "0")}
         </div>
-      </div>
+      </motion.div>
     </motion.div>
   );
 }

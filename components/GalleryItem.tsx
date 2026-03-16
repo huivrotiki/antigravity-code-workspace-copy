@@ -136,11 +136,10 @@ export function GalleryItem({
             style={{ width: "100%", height: "auto", objectFit: "cover" }}
           />
         </div>
+        <div className="g-item-line" />
         <div className="g-item-info">
           <div className="g-item-title">{work.title}</div>
-          <div className="g-item-desc">
-            {[work.medium, work.year].filter(Boolean).join(", ")}
-          </div>
+          <div className="g-item-idx">{work.idx}</div>
         </div>
       </motion.div>
     </div>
