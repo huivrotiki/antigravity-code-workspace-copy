@@ -41,8 +41,8 @@ export default async function Home() {
     <main className={settings?.theme === "light" ? "theme-light" : ""}>
       {/* Dynamic CSS vars from Payload Settings */}
       {cssVarsOverride && <style>{cssVarsOverride}</style>}
-      {/* ShaderGradient Sphere — z-index: 0, behind everything */}
-      <OrbBackground shaderConfig={settings?.shaderGradient} />
+      {/* GLSL Neon Orb — z-index: 0, behind everything */}
+      <OrbBackground colors={settings?.colors} noise={settings?.noise} />
 
       {/* Navigation — appears on scroll */}
       <NavBar artistName={settings?.artistName} />
@@ -73,7 +73,7 @@ export default async function Home() {
             target="_blank"
             rel="noopener noreferrer"
           >
-            Instagram
+            INSTAGRAM
           </a>
         </section>
       </ScrollReveal>
