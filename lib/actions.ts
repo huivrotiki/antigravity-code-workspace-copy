@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { getPayload } from "payload";
 import config from "@payload-config";
+import { readdirSync } from "fs";
+import { join } from "path";
 import type { Work, Settings } from "./types";
 import { DEFAULT_COLORS, DEFAULT_NOISE, DEFAULT_SHADER_CONFIG } from "./constants";
 
@@ -49,18 +51,76 @@ function payloadSettingsToSettings(doc: any): Settings {
   };
 }
 
+// ── Filesystem fallback: generate Works from public/gallery/ ──
+
+function getWorksFromFilesystem(): Work[] {
+  try {
+    const galleryDir = join(process.cwd(), "public/gallery");
+    const files = readdirSync(galleryDir)
+      .filter((f) => f.endsWith(".webp"))
+      .sort();
+
+    return files.map((filename, i) => {
+      const idx = String(i + 1).padStart(3, "0");
+      const name = filename
+        .replace(/\.webp$/, "")
+        .replace(/^up_+/, "")
+        .replace(/_/g, " ")
+        .replace(/\d{9,}/g, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+      return {
+        id: `fs-${i}`,
+        src: `/gallery/${filename}`,
+        srcHires: `/gallery/${filename}`,
+        title: name || `artwork ${idx}`,
+        idx,
+        series: "",
+        visible: true,
+        year: "",
+        medium: "",
+        dimensions: "",
+        bentoClass: "bento-standard",
+        sortOrder: i + 1,
+      };
+    });
+  } catch {
+    return [];
+  }
+}
+
 // ── Works CRUD ──
 
-export async function getWorks(): Promise<Work[]> {
+async function getWorksFromPayload(): Promise<Work[]> {
   const payload = await getPayload({ config });
   const { docs } = await payload.find({
     collection: "works",
     sort: "sortOrder",
     where: { visible: { equals: true } },
     limit: 200,
-    depth: 1, // populate Media relation
+    depth: 1,
   });
   return docs.map(payloadWorkToWork);
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) =>
+      setTimeout(() => reject(new Error("timeout")), ms),
+    ),
+  ]);
+}
+
+export async function getWorks(): Promise<Work[]> {
+  try {
+    const works = await withTimeout(getWorksFromPayload(), 3000);
+    if (works.length > 0) return works;
+  } catch {
+    // Payload/DB unavailable or timeout — fall through to filesystem
+  }
+  return getWorksFromFilesystem();
 }
 
 export async function createWork(work: Partial<Work>): Promise<Work> {
@@ -113,9 +173,16 @@ export async function toggleWorkVisibility(
 // ── Settings ──
 
 export async function getSettings(): Promise<Settings> {
-  const payload = await getPayload({ config });
-  const doc = await payload.findGlobal({ slug: "settings" });
-  return payloadSettingsToSettings(doc);
+  try {
+    const payload = await withTimeout(getPayload({ config }), 3000);
+    const doc = await withTimeout(
+      payload.findGlobal({ slug: "settings" }),
+      3000,
+    );
+    return payloadSettingsToSettings(doc);
+  } catch {
+    return payloadSettingsToSettings({});
+  }
 }
 
 export async function updateSettings(
