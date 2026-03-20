@@ -15,7 +15,7 @@ export const LIGHT_COLORS: Colors = {
 };
 
 export const DEFAULT_NOISE = 0.18;
-export const ADM_PASS = 'cryngelove';
+export const ADM_PASS = 'love';
 
 /** Default ShaderGradient config — matches the user's preferred sphere preset */
 export const DEFAULT_SHADER_CONFIG: ShaderGradientConfig = {

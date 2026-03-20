@@ -36,6 +36,7 @@ function payloadSettingsToSettings(doc: any): Settings {
     aboutHeading: doc.aboutHeading || "About",
     aboutText: doc.aboutText || "",
     instagramUrl: doc.instagramUrl || "",
+    emailAddress: doc.emailAddress || "",
     colors: {
       bg: doc.colors?.bg || DEFAULT_COLORS.bg,
       fg: doc.colors?.fg || DEFAULT_COLORS.fg,
@@ -74,7 +75,7 @@ function getWorksFromFilesystem(): Work[] {
         id: `fs-${i}`,
         src: `/gallery/${filename}`,
         srcHires: `/gallery/${filename}`,
-        title: name || `artwork ${idx}`,
+        title: name || `Artwork #${i + 1}`,
         idx,
         series: "",
         visible: true,

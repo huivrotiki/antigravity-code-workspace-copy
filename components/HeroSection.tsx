@@ -18,7 +18,7 @@ export default function HeroSection({
     if (!hero) return;
 
     function onScroll() {
-      const scrollY = window.pageYOffset;
+      const scrollY = window.scrollY;
       const vh = window.innerHeight;
       const p = Math.min(scrollY / vh, 1.5);
       hero!.style.opacity = String(Math.max(0, 1 - p * 1.2));

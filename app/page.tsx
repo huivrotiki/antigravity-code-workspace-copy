@@ -4,7 +4,7 @@ import { Gallery } from "@/components/Gallery";
 import { OrbBackground } from "@/components/OrbBackground";
 import NavBar from "@/components/NavBar";
 import HeroSection from "@/components/HeroSection";
-import { ScrollReveal } from "@/components/ScrollReveal";
+import { PageShell } from "@/components/PageShell";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +45,7 @@ export default async function Home() {
       <OrbBackground colors={settings?.colors} noise={settings?.noise} />
 
       {/* Navigation — appears on scroll */}
-      <NavBar artistName={settings?.artistName} />
+      <NavBar />
 
       {/* Hero — scroll fade + entrance animations */}
       <HeroSection
@@ -53,42 +53,19 @@ export default async function Home() {
         subtitle={settings?.subtitle}
       />
 
-      {/* Gallery (client component: filter + scatter + viewer + physics) */}
-      <Gallery works={works} />
-
-      {/* About */}
-      <ScrollReveal>
-        <section className="about" id="about">
-          <div className="divider" />
-          <h2>{settings?.aboutHeading || "About"}</h2>
-          <p>{settings?.aboutText || ""}</p>
-        </section>
-      </ScrollReveal>
-
-      {/* Contact */}
-      <ScrollReveal delay={0.1}>
-        <section className="contact" id="contact">
-          <a
-            href={settings?.instagramUrl || "#"}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            INSTAGRAM
-          </a>
-        </section>
-      </ScrollReveal>
-
-      {/* Footer */}
-      <footer className="footer">
-        <span className="footer-copy">
-          &copy; {settings?.artistName || "cyberbabyangll"}{" "}
-          {new Date().getFullYear()}
-        </span>
-      </footer>
-
-      {/* Grain overlays — dual layer system */}
-      <div className="grain" />
-      <div className="g-grain" />
+      {/* PageShell wraps gallery + contact + about + footer + admin overlay */}
+      <PageShell
+        works={works}
+        settings={settings!}
+        artistName={settings?.artistName}
+        instagramUrl={settings?.instagramUrl}
+        emailAddress={settings?.emailAddress}
+        aboutHeading={settings?.aboutHeading}
+        aboutText={settings?.aboutText}
+      >
+        {/* Gallery (client component: filter + scatter + viewer + physics) */}
+        <Gallery works={works} />
+      </PageShell>
     </main>
   );
 }

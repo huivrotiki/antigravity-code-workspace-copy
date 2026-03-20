@@ -2,17 +2,13 @@
 
 import { useCallback } from 'react';
 
-interface NavBarProps {
-  artistName?: string;
-}
-
 const NAV_LINKS = [
   { label: 'Works', href: 'works' },
   { label: 'About', href: 'about' },
   { label: 'Contact', href: 'contact' },
 ];
 
-export default function NavBar({ artistName = 'cyberbabyangll' }: NavBarProps) {
+export default function NavBar() {
   const handleNavClick = useCallback(
     (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
       e.preventDefault();
@@ -30,9 +26,10 @@ export default function NavBar({ artistName = 'cyberbabyangll' }: NavBarProps) {
 
   return (
     <nav className="nav">
-      <a href="#" className="nav-logo">
-        {artistName}
-      </a>
+      {/* Graphic mark — 3 thin lines */}
+      <div className="nav-mark" aria-hidden="true">
+        <span /><span /><span />
+      </div>
       <ul className="nav-links">
         {NAV_LINKS.map(({ label, href }) => (
           <li key={href}>

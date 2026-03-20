@@ -31,6 +31,11 @@ export const Settings: GlobalConfig = {
       type: 'text',
     },
     {
+      name: 'emailAddress',
+      type: 'text',
+      admin: { description: 'Contact email address (shown in contact section)' },
+    },
+    {
       name: 'theme',
       type: 'select',
       defaultValue: 'dark',
