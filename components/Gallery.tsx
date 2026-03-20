@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo, useState, useCallback, useEffect } from "react";
+import { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import { AnimatePresence } from "framer-motion";
 import type { Work } from "@/lib/types";
-import { calculateScatter, seedFromIds } from "@/lib/scatter";
 import { GalleryItem } from "./GalleryItem";
 import { ImageViewer } from "./ImageViewer";
 
@@ -11,10 +10,17 @@ interface GalleryProps {
   works: Work[];
 }
 
+/**
+ * Gallery — diagonal asymmetric grid + Neverland scroll-reveal.
+ *
+ * Layout: CSS Grid `.dgallery` with `nth-child(4n+N)` stagger.
+ * Reveal: IntersectionObserver adds `.in` to `.ns-reveal` elements.
+ * Filter: series tabs with ::before scaleX fill animation.
+ */
 export function Gallery({ works }: GalleryProps) {
   const [activeSeries, setActiveSeries] = useState("all");
   const [viewerWorkId, setViewerWorkId] = useState<string | null>(null);
-  const [containerWidth, setContainerWidth] = useState(1440);
+  const galleryRef = useRef<HTMLDivElement>(null);
 
   // Filter works by active series
   const visibleWorks = useMemo(
@@ -25,31 +31,32 @@ export function Gallery({ works }: GalleryProps) {
     [works, activeSeries],
   );
 
-  // Generate stable seed from visible work IDs
-  const seed = useMemo(
-    () => seedFromIds(visibleWorks.map((w) => w.id)),
-    [visibleWorks],
-  );
-
-  // Calculate scatter positions
-  const scatter = useMemo(
-    () => calculateScatter(visibleWorks.length, containerWidth, seed),
-    [visibleWorks.length, containerWidth, seed],
-  );
-
-  // Track container width for collision detection accuracy
-  useEffect(() => {
-    const update = () => setContainerWidth(window.innerWidth * 0.9); // 90vw gallery
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-
   // Extract unique series for filter bar
   const allSeries = useMemo(() => {
     const set = new Set(works.filter((w) => w.series).map((w) => w.series));
     return Array.from(set);
   }, [works]);
+
+  // ── Neverland scroll-reveal via IntersectionObserver ──
+  useEffect(() => {
+    if (!galleryRef.current) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("in");
+          }
+        });
+      },
+      { threshold: 0.1, rootMargin: "0px 0px -8% 0px" },
+    );
+
+    const items = galleryRef.current.querySelectorAll(".ns-reveal");
+    items.forEach((el) => observer.observe(el));
+
+    return () => observer.disconnect();
+  }, [visibleWorks]);
 
   const handleOpen = useCallback((workId: string) => {
     setViewerWorkId(workId);
@@ -59,70 +66,45 @@ export function Gallery({ works }: GalleryProps) {
     setViewerWorkId(null);
   }, []);
 
-  const isMobile = containerWidth < 680;
-
   return (
     <>
       {/* Series Filter */}
-      <div className="series-bar" id="seriesBar">
-        <button
-          className={`sb-btn ${activeSeries === "all" ? "active" : ""}`}
-          onClick={() => setActiveSeries("all")}
-        >
-          ALL
-        </button>
-        {allSeries.map((s) => (
-          <button
-            key={s}
-            className={`sb-btn ${activeSeries === s ? "active" : ""}`}
-            onClick={() => setActiveSeries(s)}
-          >
-            {s.replace(/-/g, " ").toUpperCase()}
-          </button>
-        ))}
-      </div>
-
-      {/* Scattered Gallery */}
-      <section className="gallery-wrap" id="works">
-        <div
-          className="gallery-scattered"
-          style={{
-            height: isMobile ? "auto" : `${scatter.totalHeight}px`,
-          }}
-        >
-          {/* Primary set */}
-          {visibleWorks.map((work, i) => (
-            <GalleryItem
-              key={work.id}
-              work={work}
-              position={
-                isMobile
-                  ? { left: 0, top: 0, width: 100 }
-                  : scatter.positions[i]
-              }
-              index={i}
-              onOpen={handleOpen}
-            />
-          ))}
-
-          {/* Duplicate set for infinite scroll seamlessness */}
-          {!isMobile &&
-            visibleWorks.map((work, i) => (
-              <GalleryItem
-                key={`dup-${work.id}`}
-                work={work}
-                position={{
-                  ...scatter.positions[i],
-                  top: scatter.positions[i].top + scatter.totalHeight,
-                }}
-                index={i + visibleWorks.length}
-                onOpen={handleOpen}
-              />
+      <section className="series-section" id="works">
+        <div className="series-header">
+          <h2>Works</h2>
+          <div className="series-tabs">
+            <button
+              className={`sb-btn ${activeSeries === "all" ? "active" : ""}`}
+              onClick={() => setActiveSeries("all")}
+            >
+              <span>ALL</span>
+            </button>
+            {allSeries.map((s) => (
+              <button
+                key={s}
+                className={`sb-btn ${activeSeries === s ? "active" : ""}`}
+                onClick={() => setActiveSeries(s)}
+              >
+                <span>{s.replace(/-/g, " ").toUpperCase()}</span>
+              </button>
             ))}
+          </div>
         </div>
       </section>
 
-      {/* Image Viewer (FLIP animation via layoutId) */}
+      {/* Diagonal Asymmetric Gallery */}
+      <div className="dgallery" ref={galleryRef}>
+        {visibleWorks.map((work, i) => (
+          <GalleryItem
+            key={work.id}
+            work={work}
+            index={i}
+            onOpen={handleOpen}
+          />
+        ))}
+      </div>
+
+      {/* Image Viewer */}
       <AnimatePresence>
         {viewerWorkId && (
           <ImageViewer

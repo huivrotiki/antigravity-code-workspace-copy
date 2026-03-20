@@ -12,6 +12,8 @@ import {
   updateSettings,
 } from "@/lib/actions";
 import { showToast } from "./Toast";
+import ColorPaletteGenerator from "./admin/ColorPaletteGenerator";
+import ShaderGradientEditor from "./admin/ShaderGradientEditor";
 
 interface AdminPanelProps {
   initialWorks: Work[];
@@ -269,6 +271,29 @@ export function AdminPanel({ initialWorks, initialSettings }: AdminPanelProps) {
             setSettings((s) => ({ ...s, noise: parseFloat(e.target.value) }))
           }
           style={{ width: "100%" }}
+        />
+      </section>
+
+      {/* Palette Generator */}
+      <section style={styles.section}>
+        <h3 style={styles.sectionTitle}>Palette Generator</h3>
+        <ColorPaletteGenerator
+          currentColors={settings.colors}
+          onApply={(colors) => {
+            setSettings((s) => ({ ...s, colors }));
+            showToast("Palette applied — save to persist");
+          }}
+        />
+      </section>
+
+      {/* ShaderGradient Editor */}
+      <section style={styles.section}>
+        <h3 style={styles.sectionTitle}>Shader Gradient</h3>
+        <ShaderGradientEditor
+          config={settings.shaderGradient}
+          onChange={(shaderGradient) =>
+            setSettings((s) => ({ ...s, shaderGradient }))
+          }
         />
       </section>
 

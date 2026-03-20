@@ -65,6 +65,7 @@ export interface Settings {
   aboutHeading: string;
   aboutText: string;
   instagramUrl: string;
+  emailAddress: string;
   colors: Colors;
   noise: number;
   theme: "dark" | "light" | "custom";

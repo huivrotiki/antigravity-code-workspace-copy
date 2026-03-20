@@ -2,6 +2,9 @@ import { getWorks, getSettings } from "@/lib/actions";
 import type { Work, Settings } from "@/lib/types";
 import { Gallery } from "@/components/Gallery";
 import { OrbBackground } from "@/components/OrbBackground";
+import NavBar from "@/components/NavBar";
+import HeroSection from "@/components/HeroSection";
+import { PageShell } from "@/components/PageShell";
 
 export const dynamic = "force-dynamic";
 
@@ -38,48 +41,31 @@ export default async function Home() {
     <main className={settings?.theme === "light" ? "theme-light" : ""}>
       {/* Dynamic CSS vars from Payload Settings */}
       {cssVarsOverride && <style>{cssVarsOverride}</style>}
-      {/* ShaderGradient Sphere — z-index: 0, behind everything */}
-      <OrbBackground shaderConfig={settings?.shaderGradient} />
+      {/* GLSL Neon Orb — z-index: 0, behind everything */}
+      <OrbBackground colors={settings?.colors} noise={settings?.noise} />
 
-      {/* Hero */}
-      <section className="hero">
-        <h1>{settings?.artistName || "cyberbabyangll"}</h1>
-        <p className="sub">
-          {settings?.subtitle || "drawings \u00b7 paintings \u00b7 visions"}
-        </p>
-        <span className="scroll-label">scroll</span>
-      </section>
+      {/* Navigation — appears on scroll */}
+      <NavBar />
 
-      {/* Gallery (client component: filter + scatter + viewer + physics) */}
-      <Gallery works={works} />
+      {/* Hero — scroll fade + entrance animations */}
+      <HeroSection
+        artistName={settings?.artistName}
+        subtitle={settings?.subtitle}
+      />
 
-      {/* About */}
-      <section className="about" id="about">
-        <h2>{settings?.aboutHeading || "About"}</h2>
-        <p>{settings?.aboutText || ""}</p>
-      </section>
-
-      {/* Contact */}
-      <section className="contact" id="contact">
-        <a
-          href={settings?.instagramUrl || "#"}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Instagram
-        </a>
-      </section>
-
-      {/* Footer */}
-      <footer className="footer">
-        <span className="footer-copy">
-          &copy; {settings?.artistName || "cyberbabyangll"}{" "}
-          {new Date().getFullYear()}
-        </span>
-      </footer>
-
-      {/* Grain overlay */}
-      <div className="g-grain" />
+      {/* PageShell wraps gallery + contact + about + footer + admin overlay */}
+      <PageShell
+        works={works}
+        settings={settings!}
+        artistName={settings?.artistName}
+        instagramUrl={settings?.instagramUrl}
+        emailAddress={settings?.emailAddress}
+        aboutHeading={settings?.aboutHeading}
+        aboutText={settings?.aboutText}
+      >
+        {/* Gallery (client component: filter + scatter + viewer + physics) */}
+        <Gallery works={works} />
+      </PageShell>
     </main>
   );
 }
