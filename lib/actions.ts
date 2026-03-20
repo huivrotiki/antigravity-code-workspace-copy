@@ -32,7 +32,7 @@ function payloadWorkToWork(doc: any): Work {
 function payloadSettingsToSettings(doc: any): Settings {
   return {
     artistName: doc.artistName || "cyberbabyangll",
-    subtitle: doc.subtitle || "drawings · paintings · visions",
+    subtitle: doc.subtitle || "Graphite · Ink · Oil",
     aboutHeading: doc.aboutHeading || "About",
     aboutText: doc.aboutText || "",
     instagramUrl: doc.instagramUrl || "",
@@ -75,7 +75,7 @@ function getWorksFromFilesystem(): Work[] {
         id: `fs-${i}`,
         src: `/gallery/${filename}`,
         srcHires: `/gallery/${filename}`,
-        title: name || `Artwork #${i + 1}`,
+        title: name.length > 2 && !/^(n|a|up n|IMG|photo|Screenshot|Gemini)/i.test(name) ? name : `Artwork #${i + 1}`,
         idx,
         series: "",
         visible: true,
