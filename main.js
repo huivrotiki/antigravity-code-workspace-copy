@@ -37,20 +37,60 @@ async function saveWorksToAPI() {
   }
 }
 
+function applySettingsToDOM(s) {
+  // Update visible text content
+  if (s.artistName) {
+    document.getElementById('hT').textContent = s.artistName;
+    document.getElementById('nLogo').textContent = s.artistName;
+  }
+  if (s.subtitle) {
+    document.getElementById('hS').textContent = s.subtitle.replace(/·/g, '\u00B7');
+  }
+  if (s.aboutHeading) {
+    document.getElementById('aH').textContent = s.aboutHeading;
+  }
+  if (s.aboutText) {
+    document.getElementById('aT').textContent = s.aboutText;
+  }
+  if (s.instagramUrl) {
+    document.getElementById('cL').href = s.instagramUrl;
+  }
+  // Apply colors to CSS custom properties and shader
+  if (s.colors) {
+    const { bg, fg, accent, orb } = s.colors;
+    if (bg) {
+      document.documentElement.style.setProperty('--bg', bg);
+      document.body.style.background = bg;
+    }
+    if (fg) document.documentElement.style.setProperty('--fg', fg);
+    if (accent) document.documentElement.style.setProperty('--accent', accent);
+    if (s.colors.titleColor) document.documentElement.style.setProperty('--title-color', s.colors.titleColor);
+    if (s.colors.subtitleColor) document.documentElement.style.setProperty('--subtitle-color', s.colors.subtitleColor);
+    // Update shader uniforms if already initialized
+    if (window.shaderMat) {
+      if (bg) window.shaderMat.uniforms.uBgColor.value.set(bg);
+      if (orb) window.shaderMat.uniforms.uLightColor.value.set(orb);
+    }
+  }
+  if (s.noise !== undefined && window.shaderMat) {
+    window.shaderMat.uniforms.uNoiseVal.value = s.noise;
+  }
+}
+
 async function loadSettings() {
   try {
     const res = await fetch(`${API_BASE}/api/settings`);
     if (res.ok) {
       const s = await res.json();
-      // Apply loaded settings to DOM
+      // Fill admin form fields
       document.getElementById('sN').value = s.artistName || '';
       document.getElementById('sS').value = s.subtitle || '';
       document.getElementById('sAH').value = s.aboutHeading || '';
       document.getElementById('sAT').value = s.aboutText || '';
       document.getElementById('sI').value = s.instagramUrl || '';
       if (s.colors) {
-        ['B', 'F', 'A', 'O'].forEach(k => {
-          const map = { B: 'bg', F: 'fg', A: 'accent', O: 'orb' };
+        ['B', 'F', 'A', 'O', 'TC', 'SC'].forEach(k => {
+          const map = { B: 'bg', F: 'fg', A: 'accent', O: 'orb', TC: 'titleColor', SC: 'subtitleColor' };
           const val = s.colors[map[k]];
           if (val) {
             const p = document.getElementById('c' + k);
@@ -64,6 +104,8 @@ async function loadSettings() {
         document.getElementById('cN').value = s.noise;
         document.getElementById('cNt').textContent = s.noise;
       }
+      // Apply settings to the visible page
+      applySettingsToDOM(s);
     }
   } catch (err) {
     console.error('Failed to load settings:', err);
@@ -120,23 +162,17 @@ document.getElementById('seriesBar').addEventListener('click', e => {
 });
 
 /* ═══ GALLERY RENDER ═══ */
-const cardSizes = [
-  { w: 'clamp(280px,28vw,420px)', h: 'clamp(350px,38vw,520px)' },
-  { w: 'clamp(220px,22vw,320px)', h: 'clamp(280px,28vw,400px)' },
-  { w: 'clamp(300px,30vw,450px)', h: 'clamp(240px,24vw,350px)' },
-  { w: 'clamp(250px,25vw,380px)', h: 'clamp(340px,34vw,480px)' },
-  { w: 'clamp(200px,20vw,300px)', h: 'clamp(300px,30vw,440px)' },
-];
+const cardAspects = [1.35, 1.2, 0.85, 1.4, 1.1];
 
 function renderAll() {
   const vis = W.filter(w => w.visible && (activeSeries === 'all' || w.series === activeSeries));
   const hTrack = document.getElementById('hTrack'); hTrack.innerHTML = '';
   const hCount = Math.min(vis.length, 5);
   for (let i = 0; i < hCount; i++) {
-    const w = vis[i], sz = cardSizes[i % cardSizes.length];
+    const w = vis[i], aspect = cardAspects[i % cardAspects.length];
     const card = document.createElement('div'); card.className = 'h-card';
     card.dataset.side = (i % 2 === 0 ? 'left' : 'right');
-    card.style.width = sz.w; card.style.height = sz.h; card.style.transitionDelay = `${i * 90}ms`;
+    card.style.aspectRatio = `1 / ${aspect}`; card.style.transitionDelay = `${i * 90}ms`;
     card.innerHTML = `<div class="h-card-inner" data-wid="${w.id}">
       <img src="${w.src}" alt="${w.title}">
       <div class="h-title-wrapper">
@@ -170,34 +206,34 @@ function renderAll() {
 function initDiagonalScroll() {
   ScrollTrigger.getAll().forEach(st => st.kill());
 
-  // Cards slide in from diagonal — strong offset + rotation for cinematic feel
+  // Cards slide in with smooth, cinematic diagonal entry
   document.querySelectorAll('.h-card').forEach((card) => {
     const side = card.dataset.side === 'left' ? -1 : 1;
-    gsap.set(card, { opacity: 0, x: side * 200, y: 100, rotation: side * 6, scale: 0.9 });
+    gsap.set(card, { opacity: 0, x: side * 80, y: 50, rotation: side * 2, scale: 0.95 });
     gsap.to(card, {
       opacity: 1, x: 0, y: 0, rotation: 0, scale: 1,
-      ease: 'power3.out',
+      ease: 'none',
       scrollTrigger: {
         trigger: card,
-        start: 'top 95%',
-        end: 'top 35%',
-        scrub: 1.2
+        start: 'top 100%',
+        end: 'top 50%',
+        scrub: 2
       }
     });
   });
 
-  // Vertical grid items — softer diagonal entry
+  // Vertical grid items — gentle fade-slide
   document.querySelectorAll('.v-item').forEach((item) => {
     const side = item.dataset.side === 'left' ? -1 : 1;
-    gsap.set(item, { opacity: 0, x: side * 140, y: 60, rotation: side * 3 });
+    gsap.set(item, { opacity: 0, x: side * 60, y: 40, rotation: side * 1.5 });
     gsap.to(item, {
       opacity: 1, x: 0, y: 0, rotation: 0,
-      ease: 'power3.out',
+      ease: 'none',
       scrollTrigger: {
         trigger: item,
-        start: 'top 95%',
-        end: 'top 40%',
-        scrub: 1
+        start: 'top 100%',
+        end: 'top 55%',
+        scrub: 2
       }
     });
   });
@@ -217,17 +253,58 @@ observeRv();
 const viewer = document.getElementById('viewer'), vS = document.getElementById('vS');
 function getV() { return W.filter(w => w.visible && (activeSeries === 'all' || w.series === activeSeries)) }
 
-/* displacement shader — wave crossfade between two textures */
+/* displacement shader — cinematic crossfade with RGB split, glitch & zoom */
 const DISP_V = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
-const DISP_F = [
-  'uniform sampler2D uTex1,uTex2;uniform float uProgress,uDir;varying vec2 vUv;',
-  'void main(){',
-  '  float w=sin(vUv.y*3.14159+uProgress*3.14159)*0.12;',
-  '  vec2 u1=vUv+vec2(w*uProgress*uDir,0.);',
-  '  vec2 u2=vUv-vec2(w*(1.0-uProgress)*uDir,0.);',
-  '  gl_FragColor=mix(texture2D(uTex1,u1),texture2D(uTex2,u2),uProgress);',
-  '}'
-].join('\n');
+const DISP_F = `
+uniform sampler2D uTex1,uTex2;
+uniform float uProgress,uDir;
+varying vec2 vUv;
+
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+
+void main(){
+  float p = uProgress;
+  float mid = smoothstep(0.0, 0.5, p) * smoothstep(1.0, 0.5, p);
+
+  // Zoom effect — scale from center during transition
+  vec2 center = vec2(0.5);
+  float z1 = 1.0 + p * 0.08;
+  float z2 = 1.0 + (1.0 - p) * 0.08;
+  vec2 uv1 = (vUv - center) / z1 + center;
+  vec2 uv2 = (vUv - center) / z2 + center;
+
+  // Wave displacement
+  float wave = sin(vUv.y * 6.28318 + p * 6.28318) * 0.04 * mid;
+  uv1 += vec2(wave * uDir, 0.0);
+  uv2 -= vec2(wave * uDir, 0.0);
+
+  // RGB split on outgoing texture
+  float split = mid * 0.012;
+  vec4 c1;
+  c1.r = texture2D(uTex1, uv1 + vec2(split * uDir, 0.0)).r;
+  c1.g = texture2D(uTex1, uv1).g;
+  c1.b = texture2D(uTex1, uv1 - vec2(split * uDir, 0.0)).b;
+  c1.a = 1.0;
+
+  vec4 c2;
+  c2.r = texture2D(uTex2, uv2 + vec2(split * uDir, 0.0)).r;
+  c2.g = texture2D(uTex2, uv2).g;
+  c2.b = texture2D(uTex2, uv2 - vec2(split * uDir, 0.0)).b;
+  c2.a = 1.0;
+
+  // Glitch lines at peak
+  float glitch = step(0.97, hash(vec2(floor(vUv.y * 40.0), floor(p * 20.0)))) * mid;
+  vec2 gOff = vec2(glitch * 0.06 * uDir, 0.0);
+
+  vec4 final = mix(c1, c2, smoothstep(0.0, 1.0, p));
+  final.rgb += texture2D(uTex2, uv2 + gOff).rgb * glitch * 0.5;
+
+  // Subtle vignette
+  float vig = 1.0 - length(vUv - 0.5) * 0.4;
+  final.rgb *= vig;
+
+  gl_FragColor = final;
+}`;
 
 let glScene, glCam, glRenderer, glMat, glRaf;
 
@@ -282,7 +359,7 @@ function navV(d) {
   loadTex(vis[vIdx].src).then(tex => {
     glMat.uniforms.uTex2.value = tex;
     gsap.to(glMat.uniforms.uProgress, {
-      value: 1, duration: .9, ease: 'power2.inOut',
+      value: 1, duration: 1.2, ease: 'power3.inOut',
       onComplete() { glMat.uniforms.uTex1.value = tex; glMat.uniforms.uProgress.value = 0; vBusy = false }
     });
   });
@@ -413,48 +490,42 @@ function addW() {
 }
 
 document.getElementById('sSv').addEventListener('click', async () => {
-  const n = document.getElementById('sN').value;
-  document.getElementById('hT').textContent = n; document.getElementById('nLogo').textContent = n;
-  document.getElementById('hS').innerHTML = document.getElementById('sS').value.replace(/·/g, '&middot;');
-  document.getElementById('aH').innerHTML = document.getElementById('sAH').value.replace(/\n/g, '<br>');
-  document.getElementById('aT').textContent = document.getElementById('sAT').value;
-  document.getElementById('cL').href = document.getElementById('sI').value;
-  const bg = document.getElementById('cBt').value, fg = document.getElementById('cFt').value, ac = document.getElementById('cAt').value;
+  const bg = document.getElementById('cBt').value;
+  const fg = document.getElementById('cFt').value;
+  const ac = document.getElementById('cAt').value;
   const orbC = document.getElementById('cOt').value;
+  const titleColor = (document.getElementById('cTCt') || {}).value || '';
+  const subtitleColor = (document.getElementById('cSCt') || {}).value || '';
   const noise = parseFloat(document.getElementById('cN').value);
-  document.documentElement.style.setProperty('--bg', bg);
-  document.documentElement.style.setProperty('--fg', fg);
-  document.documentElement.style.setProperty('--accent', ac);
-  document.body.style.background = bg;
-  if (window.shaderMat) {
-    window.shaderMat.uniforms.uNoiseVal.value = noise;
-    window.shaderMat.uniforms.uBgColor.value.set(bg);
-    window.shaderMat.uniforms.uLightColor.value.set(orbC);
-  }
-  // Persist settings to backend
+
+  const settings = {
+    artistName: document.getElementById('sN').value,
+    subtitle: document.getElementById('sS').value,
+    aboutHeading: document.getElementById('sAH').value,
+    aboutText: document.getElementById('sAT').value,
+    instagramUrl: document.getElementById('sI').value,
+    colors: { bg, fg, accent: ac, orb: orbC, titleColor, subtitleColor },
+    noise
+  };
+
+  applySettingsToDOM(settings);
+
   try {
     await fetch(`${API_BASE}/api/settings`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        artistName: n,
-        subtitle: document.getElementById('sS').value,
-        aboutHeading: document.getElementById('sAH').value,
-        aboutText: document.getElementById('sAT').value,
-        instagramUrl: document.getElementById('sI').value,
-        colors: { bg, fg, accent: ac, orb: orbC },
-        noise
-      })
+      body: JSON.stringify(settings)
     });
   } catch (err) {
     console.error('Failed to save settings:', err);
   }
   toast('Settings saved');
 });
-['B', 'F', 'A', 'O'].forEach(k => {
+['B', 'F', 'A', 'O', 'TC', 'SC'].forEach(k => {
   const p = document.getElementById('c' + k), t = document.getElementById('c' + k + 't');
+  if (!p || !t) return;
   p.addEventListener('input', () => { t.value = p.value });
-  t.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(t.value)) p.value = t.value })
+  t.addEventListener('input', () => { if (/^#[0-9a-f]{6}$/i.test(t.value)) p.value = t.value });
 });
 const cN = document.getElementById('cN'), cNt = document.getElementById('cNt');
 cN.addEventListener('input', () => cNt.textContent = cN.value);
