@@ -8,8 +8,8 @@ interface HeroSectionProps {
 }
 
 export default function HeroSection({
-  artistName = "cyberbabyangll",
-  subtitle = "drawings \u00b7 paintings \u00b7 visions",
+  artistName = "Cyberbabyangll",
+  subtitle = "Graphite \u00b7 Ink \u00b7 Oil",
 }: HeroSectionProps) {
   const heroRef = useRef<HTMLElement>(null);
 
@@ -42,7 +42,7 @@ export default function HeroSection({
       <div className="hero-line" style={{ opacity: 0, animation: "heroIn 1s ease 1.6s forwards" }} />
 
       <span className="scroll-label" style={{ opacity: 0, animation: "heroIn 1s ease 1.8s forwards" }}>
-        scroll
+        scroll ↓
       </span>
     </section>
   );

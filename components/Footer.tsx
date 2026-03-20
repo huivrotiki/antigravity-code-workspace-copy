@@ -53,7 +53,7 @@ export function Footer({ artistName, onAdminOpen }: FooterProps) {
   return (
     <footer className="footer">
       <span className="footer-copy" onClick={handleClick}>
-        &copy; {artistName || "cyberbabyangll"} {new Date().getFullYear()}
+        &copy; {artistName || "Cyberbabyangll"} {new Date().getFullYear()}
       </span>
       <div className={`footer-input-wrap${showInput ? " show" : ""}`}>
         <input
