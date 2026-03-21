@@ -13,15 +13,19 @@ export default function SeriesBar() {
   return (
     <div className="series-bar" id="seriesBar">
       <span className="sb-label">SERIES</span>
-      {SERIES.map(s => (
-        <button
-          key={s.key}
-          className={`sb-btn${activeSeries === s.key ? ' active' : ''}`}
-          data-series={s.key}
-          onClick={() => setActiveSeries(s.key)}
-        >
-          {s.label}
-        </button>
+      <span className="sb-divider">·</span>
+      {SERIES.map((s, i) => (
+        <>
+          <button
+            key={s.key}
+            className={`sb-item${activeSeries === s.key ? ' active' : ''}`}
+            data-series={s.key}
+            onClick={() => setActiveSeries(s.key)}
+          >
+            {s.label}
+          </button>
+          {i < SERIES.length - 1 && <span className="sb-divider">·</span>}
+        </>
       ))}
     </div>
   );
