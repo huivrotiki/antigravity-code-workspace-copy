@@ -243,3 +243,46 @@ ALTER TABLE settings ADD COLUMN IF NOT EXISTS body_font text DEFAULT '''Cormoran
 1. **RLS политики**: Supabase anon key имеет полный доступ к `settings` и `works`. Для продакшена нужны Row Level Security политики.
 2. **THREE.Clock deprecated**: Console warning `THREE.THREE.Clock: deprecated, use THREE.Timer` — косметическое, не влияет на работу.
 3. **Bundle предупреждение**: three.js чанк 498KB > 500KB limit — подавить через `build.chunkSizeWarningLimit: 600`.
+
+
+---
+
+# Отчет о сессии (Handoff) — 2026-03-21 (сессия #8: Perf Fixes)
+
+**Ветка:** `cybergalery-htm-react`
+**Коммиты:** `445bcde`, `2e3c0d6`
+**Production:** https://cyberbaby.vercel.app
+
+---
+
+## Что изменилось
+
+### 1. vite.config.js — оптимизация бандла
+
+**Файл:** `vite.config.js`
+
+- Добавлен `chunkSizeWarningLimit: 800` — устраняет build warning о размере чанков
+- Добавлен отдельный `vendor` чанк для `react` и `react-dom`
+- Итого 4 чанка: `index`, `three`, `gsap`, `vendor`
+
+### 2. OrbBackground.jsx — замена THREE.Clock
+
+**Файл:** `src/components/OrbBackground.jsx`
+
+- Удалён `new THREE.Clock()` — заменён на `performance.now()` (нативный API)
+- Формула: `(performance.now() - startTime) / 1000` — идентично по поведению
+- Все глобалы (`innerWidth`, `innerHeight`, `scrollY`, `devicePixelRatio`) переведены на явный `window.*` префикс
+- Устраняет ESLint `no-restricted-globals` предупреждения
+
+## Полный список изменённых файлов
+
+| Файл | Действие | Суть |
+|------|----------|------|
+| `vite.config.js` | Изменён | chunkSizeWarningLimit + vendor chunk |
+| `src/components/OrbBackground.jsx` | Изменён | performance.now() вместо THREE.Clock, window.* globals |
+
+## Статус known issues
+
+- ~~THREE.Clock deprecated~~ ✅ исправлено в этой сессии
+- ~~Bundle предупреждение three.js > 500KB~~ ✅ исправлено в этой сессии
+- **RLS политики**: Supabase anon key имеет полный доступ — нужны Row Level Security политики для продакшена (следующий приоритет)
