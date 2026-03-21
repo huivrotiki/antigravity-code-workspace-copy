@@ -286,3 +286,140 @@ ALTER TABLE settings ADD COLUMN IF NOT EXISTS body_font text DEFAULT '''Cormoran
 - ~~THREE.Clock deprecated~~ ✅ исправлено в этой сессии
 - ~~Bundle предупреждение three.js > 500KB~~ ✅ исправлено в этой сессии
 - **RLS политики**: Supabase anon key имеет полный доступ — нужны Row Level Security политики для продакшена (следующий приоритет)
+
+
+---
+
+## /hd — HANDOFF DOCUMENT (финальный срез, 2026-03-21 10:00 CET)
+
+### Статус проекта: cyberbabyangll
+**Live:** https://cyberbaby.vercel.app  
+**Репо:** https://github.com/huivrotiki/antigravity-code-workspace-copy  
+**Ветка:** `cybergalery-htm-react`  
+**Стек:** React 18 + Vite + Three.js + GSAP + Supabase + Vercel
+
+---
+
+### Что выполнено (все сессии)
+
+| Сессия | Что сделано | Коммит |
+|--------|-------------|--------|
+| #5 | Code-splitting, SQL миграция (gallery_layout, description), admin security | dc75472 |
+| #6 | visible hardcoded fix, toggleVisibility persistence в Supabase | b93d08f |
+| #7 | AdminFontSelector persistence, SettingsContext fonts, SQL миграция heading_font/body_font | 59d8d41 |
+| #8 | vite.config chunkSizeWarningLimit, OrbBackground THREE.Clock → performance.now() | 445bcde + 2e3c0d6 |
+
+### Текущий стек файлов (ключевые)
+
+```
+src/
+  components/
+    OrbBackground.jsx     ← Three.js шейдерный фон, performance.now()
+    Gallery.jsx           ← Masonry галерея с фильтрами
+    GalleryItem.jsx       ← Карточка работы, hover-анимации
+    Viewer.jsx            ← Fullscreen viewer
+    Nav.jsx               ← Навигация
+    Loader.jsx            ← Splash loader
+    SoundToggle.jsx       ← Аудио on/off
+    admin/
+      AdminFontSelector.jsx ← Выбор шрифтов (персистируется в Supabase)
+  contexts/
+    WorksContext.jsx      ← Данные работ, visible/toggleVisibility
+    SettingsContext.jsx   ← headingFont, bodyFont, shaderMatRef, orbBlurMaxRef
+    AdminContext.jsx      ← Авторизация через VITE_ADMIN_PASS
+  lib/
+    supabase.js           ← Supabase client + fetchWorks + saveSettingsToDb
+    shaders.js            ← vertexShader + fragmentShader для орба
+vite.config.js            ← manualChunks: three/gsap/vendor, limit 800KB
+supabase.js (root)        ← deprecated, перенесён в src/lib/
+```
+
+### Supabase схема (текущая)
+
+```sql
+-- Таблица works
+id, title, src, thumb, series, visible (bool), description (text)
+
+-- Таблица settings  
+key (PK), value, heading_font, body_font
+-- Строка 'gallery_settings': noiseVal, bgColor, lightColor, orbBlurMax, gallery_layout
+```
+
+### Known issues / Next priorities
+
+1. **RLS политики** (КРИТИЧНО для прода): anon key имеет полный доступ к `settings` и `works`. Нужно:
+   - `ALTER TABLE works ENABLE ROW LEVEL SECURITY;`
+   - `ALTER TABLE settings ENABLE ROW LEVEL SECURITY;`
+   - Политики: SELECT для всех, INSERT/UPDATE/DELETE только для authenticated
+2. **Мобильный gyroscope parallax**: `DeviceOrientationEvent` требует `requestPermission()` на iOS 13+
+3. **Image lazy loading**: GalleryItem не использует `loading="lazy"` + Intersection Observer
+4. **PWA манифест**: нет `manifest.json` и Service Worker для оффлайн
+5. **OG мета-теги**: нет Open Graph для шаринга в соцсетях
+
+---
+
+## ПРОМТ ДЛЯ CLAUDE CODE OPUS 4 (следующая сессия)
+
+```
+Ты продолжаешь работу над проектом cyberbabyangll — арт-галерея художника.
+
+**Репо:** huivrotiki/antigravity-code-workspace-copy  
+**Ветка:** cybergalery-htm-react  
+**Live:** https://cyberbaby.vercel.app  
+**Стек:** React 18 + Vite + Three.js (орб-фон) + GSAP + Supabase + Vercel
+
+**Режим работы:** Ральф Луп — итеративные циклы:
+1. Аудит → 2. Глубокий анализ → 3. Фикс кода → 4. Коммит → 5. Vercel promote → 6. handoff.md update → repeat
+
+**Прочитай сначала:**
+- `handoff.md` — полная история сессий и статус
+- `CLAUDE.md` — правила проекта
+- `src/lib/supabase.js` — Supabase клиент
+- `src/contexts/SettingsContext.jsx` — настройки
+- `src/contexts/WorksContext.jsx` — данные работ
+
+**Приоритет #1 — RLS Supabase:**
+Включить Row Level Security для таблиц `works` и `settings`.
+Политики: SELECT open для всех, INSERT/UPDATE/DELETE только для `authenticated` роли.
+Сделать через Supabase SQL Editor, проверить что сайт не сломался (anon читает данные).
+
+**Приоритет #2 — Mobile gyroscope parallax:**
+В `OrbBackground.jsx` добавить `DeviceOrientationEvent` с `requestPermission()` для iOS.
+При наклоне телефона — орб смещается по X/Y (lerpFactor 0.05).
+
+**Приоритет #3 — Image optimization:**
+В `GalleryItem.jsx` добавить `loading="lazy"` + `decoding="async"` на img.
+Добавить Intersection Observer для плавного появления карточек.
+
+После каждого фикса: коммит → Vercel promote → обновить этот handoff.md.
+
+15 факторов качества: типобезопасность, производительность, доступность, мобайл, SEO, анимации, звук, шейдеры, персистентность, безопасность, bundle size, lazy loading, RLS, OG-теги, PWA.
+```
+
+---
+
+### MCP и скилы для Claude Code Opus 4
+
+**Обязательные MCP:**
+- `mcp-supabase` — прямой доступ к SQL Editor, таблицам, RLS политикам без браузера
+- `mcp-github` — чтение/запись файлов напрямую через GitHub API (надёжнее чем браузер)
+- `mcp-vercel` — триггер деплоя и promote to production через API
+- `mcp-filesystem` — чтение локальных файлов проекта если клонирован
+
+**Рекомендуемые скилы:**
+- **Web Search** — для актуальной документации Three.js r178+, Supabase RLS patterns
+- **Code Analysis** — глубокий анализ зависимостей и bundle tree-shaking
+- **Browser Preview** — визуальная проверка шейдеров и анимаций на живом сайте
+
+**Почему эти MCP дают лучший результат:**
+1. `mcp-supabase` устраняет главную боль — SQL миграции через браузер нестабильны, через MCP атомарны
+2. `mcp-github` позволяет читать несколько файлов одновременно перед редактированием (глубокий анализ)
+3. `mcp-vercel` делает promote одной командой вместо навигации по дашборду
+4. Без MCP каждое действие в браузере — источник timeout и краша сессии
+
+**Env переменные (не в репо, нужно передать в Claude Code):**
+```
+VITE_SUPABASE_URL=<из Vercel env>
+VITE_SUPABASE_ANON_KEY=<из Vercel env>
+VITE_ADMIN_PASS=cryngelove
+```
