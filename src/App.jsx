@@ -1,9 +1,8 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, lazy, Suspense } from 'react';
 import { SettingsProvider } from './contexts/SettingsContext';
 import { WorksProvider } from './contexts/WorksContext';
 import { AdminProvider } from './contexts/AdminContext';
 import GrainOverlay from './components/GrainOverlay';
-import OrbBackground from './components/OrbBackground';
 import Loader from './components/Loader';
 import CustomCursor from './components/CustomCursor';
 import SoundToggle from './components/SoundToggle';
@@ -16,8 +15,10 @@ import About from './components/About';
 import Contact from './components/Contact';
 import Footer from './components/Footer';
 import Toast from './components/Toast';
-import AdminPanel from './components/admin/AdminPanel';
-import EditWorkModal from './components/admin/EditWorkModal';
+
+const OrbBackground = lazy(() => import('./components/OrbBackground'));
+const AdminPanel = lazy(() => import('./components/admin/AdminPanel'));
+const EditWorkModal = lazy(() => import('./components/admin/EditWorkModal'));
 
 export default function App() {
   const [toastMsg, setToastMsg] = useState('');
@@ -43,7 +44,9 @@ export default function App() {
     <SettingsProvider toast={toast}>
       <WorksProvider toast={toast}>
         <AdminProvider toast={toast}>
-          <OrbBackground />
+          <Suspense fallback={null}>
+            <OrbBackground />
+          </Suspense>
           <div className="g-dark" id="gDark" />
           <GrainOverlay />
           <SoundToggle />
@@ -61,15 +64,17 @@ export default function App() {
           <About />
           <Contact />
           <Footer />
-          <AdminPanel
-            toast={toast}
-            onEditWork={setEditWorkId}
-          />
-          <EditWorkModal
-            workId={editWorkId}
-            onClose={() => setEditWorkId(null)}
-            toast={toast}
-          />
+          <Suspense fallback={null}>
+            <AdminPanel
+              toast={toast}
+              onEditWork={setEditWorkId}
+            />
+            <EditWorkModal
+              workId={editWorkId}
+              onClose={() => setEditWorkId(null)}
+              toast={toast}
+            />
+          </Suspense>
           <Toast message={toastMsg} />
         </AdminProvider>
       </WorksProvider>

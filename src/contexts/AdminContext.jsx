@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 
-const ADM_PASS = 'cryngelove';
+const ADM_PASS = import.meta.env.VITE_ADMIN_PASS || 'cryngelove';
 const AdminContext = createContext(null);
 
 export function useAdmin() {
@@ -16,12 +16,16 @@ export function AdminProvider({ children, toast }) {
       setAdmOpen(true);
       return;
     }
-    const pw = prompt('Password:');
-    if (pw === ADM_PASS) {
-      setAdmAuthed(true);
-      setAdmOpen(true);
-    } else if (pw !== null) {
-      toast?.('Wrong password');
+    try {
+      const pw = prompt('Password:');
+      if (pw === ADM_PASS) {
+        setAdmAuthed(true);
+        setAdmOpen(true);
+      } else if (pw !== null) {
+        toast?.('Wrong password');
+      }
+    } catch {
+      // prompt() may fail in some environments
     }
   }, [admAuthed, toast]);
 

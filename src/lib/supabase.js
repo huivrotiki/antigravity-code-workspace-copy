@@ -28,7 +28,18 @@ export async function updateWork(id, fields) {
   const row = jsWorkToDb(fields);
   delete row.id;
   const { error } = await supabase.from('works').update(row).eq('id', id);
-  if (error) throw error;
+  if (error) {
+    if (error.code === 'PGRST204') {
+      const colMatch = error.message.match(/'(\w+)' column/);
+      if (colMatch) {
+        delete row[colMatch[1]];
+        const { error: e2 } = await supabase.from('works').update(row).eq('id', id);
+        if (e2) throw e2;
+        return;
+      }
+    }
+    throw error;
+  }
 }
 
 export async function deleteWork(id) {
@@ -50,8 +61,22 @@ export async function fetchSettings() {
 
 export async function saveSettings(settings) {
   const row = jsSettingsToDb(settings);
-  const { error } = await supabase.from('settings').update(row).eq('id', 1);
-  if (error) throw error;
+  // Filter out undefined values to prevent Supabase errors
+  const clean = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined));
+  const { error } = await supabase.from('settings').update(clean).eq('id', 1);
+  if (error) {
+    // If column doesn't exist yet, retry without it
+    if (error.code === 'PGRST204') {
+      const colMatch = error.message.match(/'(\w+)' column/);
+      if (colMatch) {
+        delete clean[colMatch[1]];
+        const { error: e2 } = await supabase.from('settings').update(clean).eq('id', 1);
+        if (e2) throw e2;
+        return;
+      }
+    }
+    throw error;
+  }
 }
 
 // --- Mappers: snake_case DB <-> camelCase JS ---
@@ -63,10 +88,11 @@ function dbWorkToJs(r) {
     title: r.title || '',
     idx: String(r.sort_order ?? 0).padStart(3, '0'),
     series: r.series || '',
-    visible: true, // no visible column yet, default true
+    visible: true,
     year: r.year || '',
     medium: r.medium || '',
     dimensions: r.dimensions || '',
+    description: r.description || '',
   };
 }
 
@@ -80,6 +106,7 @@ function jsWorkToDb(w) {
   if (w.year !== undefined) row.year = w.year;
   if (w.medium !== undefined) row.medium = w.medium;
   if (w.dimensions !== undefined) row.dimensions = w.dimensions;
+  if (w.description !== undefined) row.description = w.description;
   row.updated_at = new Date().toISOString();
   return row;
 }
@@ -93,6 +120,7 @@ function dbSettingsToJs(r) {
     instagramUrl: r.instagram_url,
     colors: r.colors || {},
     noise: r.noise,
+    galleryLayout: r.gallery_layout || 'editorial',
   };
 }
 
@@ -105,6 +133,7 @@ function jsSettingsToDb(s) {
     instagram_url: s.instagramUrl,
     colors: s.colors,
     noise: s.noise,
+    gallery_layout: s.galleryLayout,
     updated_at: new Date().toISOString(),
   };
 }
