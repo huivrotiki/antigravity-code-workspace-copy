@@ -6,7 +6,6 @@ const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 export const supabase = createClient(supabaseUrl, supabaseKey);
 
 // --- Works ---
-
 export async function fetchWorks() {
   const { data, error } = await supabase
     .from('works')
@@ -48,7 +47,6 @@ export async function deleteWork(id) {
 }
 
 // --- Settings ---
-
 export async function fetchSettings() {
   const { data, error } = await supabase
     .from('settings')
@@ -80,7 +78,6 @@ export async function saveSettings(settings) {
 }
 
 // --- Mappers: snake_case DB <-> camelCase JS ---
-
 function dbWorkToJs(r) {
   return {
     id: r.id,
@@ -88,7 +85,7 @@ function dbWorkToJs(r) {
     title: r.title || '',
     idx: String(r.sort_order ?? 0).padStart(3, '0'),
     series: r.series || '',
-    visible: true,
+    visible: r.visible ?? true,
     year: r.year || '',
     medium: r.medium || '',
     dimensions: r.dimensions || '',
@@ -103,6 +100,7 @@ function jsWorkToDb(w) {
   if (w.title !== undefined) row.title = w.title;
   if (w.idx !== undefined) row.sort_order = parseInt(w.idx, 10) || 0;
   if (w.series !== undefined) row.series = w.series;
+  if (w.visible !== undefined) row.visible = w.visible;
   if (w.year !== undefined) row.year = w.year;
   if (w.medium !== undefined) row.medium = w.medium;
   if (w.dimensions !== undefined) row.dimensions = w.dimensions;
