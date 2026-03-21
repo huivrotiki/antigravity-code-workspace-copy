@@ -13,7 +13,7 @@ export function WorksProvider({ children, toast }) {
 
   useEffect(() => {
     fetchWorks()
-      .then(data => setWorks(data.map(w => ({ ...w, visible: true }))))
+      .then(data => setWorks(data))
       .catch(err => console.error('Failed to load works:', err));
   }, []);
 
@@ -23,7 +23,7 @@ export function WorksProvider({ children, toast }) {
 
   const addWork = useCallback(async (newWork) => {
     const saved = await insertWork(newWork);
-    setWorks(prev => [...prev, { ...saved, visible: true }]);
+    setWorks(prev => [...prev, saved]);
     toast?.('Added');
   }, [toast]);
 
@@ -39,16 +39,23 @@ export function WorksProvider({ children, toast }) {
     toast?.('Deleted');
   }, [toast]);
 
-  const toggleVisibility = useCallback((id) => {
-    setWorks(prev => prev.map(w => {
-      if (w.id === id) {
-        const next = { ...w, visible: !w.visible };
-        toast?.(next.visible ? 'Shown' : 'Hidden');
-        return next;
-      }
-      return w;
-    }));
-  }, [toast]);
+  const toggleVisibility = useCallback(async (id) => {
+    const work = works.find(w => w.id === id);
+    if (!work) return;
+    const nextVisible = !work.visible;
+    // Optimistic update
+    setWorks(prev => prev.map(w => w.id === id ? { ...w, visible: nextVisible } : w));
+    toast?.(nextVisible ? 'Shown' : 'Hidden');
+    // Persist to Supabase
+    try {
+      await updateWorkDb(id, { visible: nextVisible });
+    } catch (err) {
+      // Rollback on error
+      setWorks(prev => prev.map(w => w.id === id ? { ...w, visible: !nextVisible } : w));
+      console.error('Failed to toggle visibility:', err);
+      toast?.('Error: could not save visibility');
+    }
+  }, [works, toast]);
 
   return (
     <WorksContext.Provider value={{
