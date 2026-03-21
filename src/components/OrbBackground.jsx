@@ -12,8 +12,8 @@ export default function OrbBackground() {
     if (!container) return;
 
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
     container.appendChild(renderer.domElement);
     Object.assign(renderer.domElement.style, {
       position: 'absolute', inset: '0', width: '100%', height: '100%'
@@ -28,7 +28,7 @@ export default function OrbBackground() {
       fragmentShader,
       uniforms: {
         uTime: { value: 0 },
-        uRes: { value: new THREE.Vector2(innerWidth, innerHeight) },
+        uRes: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
         uMouse: { value: new THREE.Vector2(0.5, 0.5) },
         uNoiseVal: { value: 0.18 },
         uBgColor: { value: new THREE.Color(0x060606) },
@@ -36,47 +36,45 @@ export default function OrbBackground() {
       },
     });
     shaderMatRef.current = mat;
-
     scene.add(new THREE.Mesh(geo, mat));
 
     function onResize() {
-      renderer.setSize(innerWidth, innerHeight);
-      mat.uniforms.uRes.value.set(innerWidth, innerHeight);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      mat.uniforms.uRes.value.set(window.innerWidth, window.innerHeight);
     }
     window.addEventListener('resize', onResize);
 
-    // Smooth mouse
     const tMouse = new THREE.Vector2(0.5, 0.5);
     function onMouseMove(e) {
-      tMouse.x = e.clientX / innerWidth;
-      tMouse.y = 1 - (e.clientY / innerHeight);
+      tMouse.x = e.clientX / window.innerWidth;
+      tMouse.y = 1 - (e.clientY / window.innerHeight);
     }
     function onTouchMove(e) {
       if (e.touches[0]) {
-        tMouse.x = e.touches[0].clientX / innerWidth;
-        tMouse.y = 1 - (e.touches[0].clientY / innerHeight);
+        tMouse.x = e.touches[0].clientX / window.innerWidth;
+        tMouse.y = 1 - (e.touches[0].clientY / window.innerHeight);
       }
     }
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('touchmove', onTouchMove, { passive: true });
 
-    const clock = new THREE.Clock();
+    // Use performance.now() instead of THREE.Clock to avoid extra dependency
+    const startTime = performance.now();
     let animId;
     function frame() {
       animId = requestAnimationFrame(frame);
-      mat.uniforms.uTime.value = clock.getElapsedTime();
+      mat.uniforms.uTime.value = (performance.now() - startTime) / 1000;
       mat.uniforms.uMouse.value.lerp(tMouse, 0.07);
       renderer.render(scene, camera);
     }
     frame();
 
-    // Orb parallax on scroll
     let rafPending = false;
     function updateOrbParallax() {
-      const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-      const progress = Math.min(scrollY / max, 1);
+      const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+      const progress = Math.min(window.scrollY / max, 1);
       const blurAmt = progress * (orbBlurMaxRef.current || 4);
-      container.style.transform = `translateY(${scrollY * -0.08}px) scale(${1 + progress * 0.05})`;
+      container.style.transform = `translateY(${window.scrollY * -0.08}px) scale(${1 + progress * 0.05})`;
       container.style.filter = blurAmt > 0.1 ? `blur(${blurAmt}px)` : 'none';
       rafPending = false;
     }
