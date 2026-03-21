@@ -17,7 +17,7 @@ export async function fetchWorks() {
 
 export async function insertWork(work) {
   const row = jsWorkToDb(work);
-  delete row.id; // let Supabase generate UUID
+  delete row.id;
   const { data, error } = await supabase.from('works').insert(row).select().single();
   if (error) throw error;
   return dbWorkToJs(data);
@@ -59,11 +59,9 @@ export async function fetchSettings() {
 
 export async function saveSettings(settings) {
   const row = jsSettingsToDb(settings);
-  // Filter out undefined values to prevent Supabase errors
   const clean = Object.fromEntries(Object.entries(row).filter(([, v]) => v !== undefined));
   const { error } = await supabase.from('settings').update(clean).eq('id', 1);
   if (error) {
-    // If column doesn't exist yet, retry without it
     if (error.code === 'PGRST204') {
       const colMatch = error.message.match(/'(\w+)' column/);
       if (colMatch) {
@@ -119,6 +117,8 @@ function dbSettingsToJs(r) {
     colors: r.colors || {},
     noise: r.noise,
     galleryLayout: r.gallery_layout || 'editorial',
+    headingFont: r.heading_font || "'Syne', sans-serif",
+    bodyFont: r.body_font || "'Cormorant Garamond', georgia, serif",
   };
 }
 
@@ -132,6 +132,8 @@ function jsSettingsToDb(s) {
     colors: s.colors,
     noise: s.noise,
     gallery_layout: s.galleryLayout,
+    heading_font: s.headingFont,
+    body_font: s.bodyFont,
     updated_at: new Date().toISOString(),
   };
 }
