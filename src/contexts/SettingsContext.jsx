@@ -3,6 +3,8 @@ import { fetchSettings, saveSettings as saveSettingsDb } from '../lib/supabase';
 
 const DEFAULT_COLORS = { bg: '#060606', fg: '#e8e4df', accent: '#c4b5a4', orb: '#e8e4df' };
 const DEFAULT_NOISE = 0.18;
+const DEFAULT_HEADING_FONT = "'Syne', sans-serif";
+const DEFAULT_BODY_FONT = "'Cormorant Garamond', georgia, serif";
 
 const SettingsContext = createContext(null);
 
@@ -19,6 +21,8 @@ export function SettingsProvider({ children, toast }) {
     instagramUrl: 'https://instagram.com/cyberbabyangll',
     colors: DEFAULT_COLORS,
     noise: DEFAULT_NOISE,
+    headingFont: DEFAULT_HEADING_FONT,
+    bodyFont: DEFAULT_BODY_FONT,
   });
   const shaderMatRef = useRef(null);
   const orbBlurMaxRef = useRef(4);
@@ -37,6 +41,9 @@ export function SettingsProvider({ children, toast }) {
       }
       if (accent) document.documentElement.style.setProperty('--accent', accent);
     }
+    // Apply fonts
+    if (s.headingFont) document.documentElement.style.setProperty('--sans', s.headingFont);
+    if (s.bodyFont) document.documentElement.style.setProperty('--serif', s.bodyFont);
     // Update shader uniforms
     const mat = shaderMatRef.current;
     if (mat) {
@@ -57,14 +64,15 @@ export function SettingsProvider({ children, toast }) {
         if (s) {
           s.colors = { ...DEFAULT_COLORS, ...(s.colors || {}) };
           if (s.noise === undefined) s.noise = DEFAULT_NOISE;
+          if (!s.headingFont) s.headingFont = DEFAULT_HEADING_FONT;
+          if (!s.bodyFont) s.bodyFont = DEFAULT_BODY_FONT;
           setSettings(prev => ({ ...prev, ...s }));
-          // Delay DOM apply to let React render first
           setTimeout(() => applyToDOM(s), 100);
         }
       })
       .catch(err => {
         console.error('Failed to load settings:', err);
-        applyToDOM({ colors: DEFAULT_COLORS, noise: DEFAULT_NOISE });
+        applyToDOM({ colors: DEFAULT_COLORS, noise: DEFAULT_NOISE, headingFont: DEFAULT_HEADING_FONT, bodyFont: DEFAULT_BODY_FONT });
       });
   }, [applyToDOM]);
 
@@ -88,6 +96,8 @@ export function SettingsProvider({ children, toast }) {
       orbBlurMaxRef,
       DEFAULT_COLORS,
       DEFAULT_NOISE,
+      DEFAULT_HEADING_FONT,
+      DEFAULT_BODY_FONT,
     }}>
       {children}
     </SettingsContext.Provider>
