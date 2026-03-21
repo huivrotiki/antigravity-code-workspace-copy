@@ -165,3 +165,81 @@
 1. **visible колонка в Supabase**: Нужна колонка `visible boolean DEFAULT true` в таблице `works`. Если колонки нет, graceful fallback через `PGRST204` обработчик в `updateWork()`.
 2. **AdminFontSelector**: Всё ещё не персистируется (остаётся из предыдущей сессии). Нужна колонка `heading_font`/`body_font` в settings.
 3. **Предыдущие подводные камни** — см. сессию #5 выше.
+
+
+---
+
+# Отчет о сессии (Handoff) — 2026-03-21 (сессия #7: Font Persistence + SQL Migration)
+
+**Ветка:** `cybergalery-htm-react`
+**Коммиты:**
+- `852d4f4` — `feat: add headingFont/bodyFont to settings mappers in supabase.js`
+- `757aeae` — `feat: headingFont/bodyFont in SettingsContext defaults, applyToDOM, provider`
+- `59d8d41` — `feat: AdminFontSelector now persists fonts via saveSettingsToDb + controlled selects`
+**SQL миграция:** выполнена вручную в Supabase Dashboard
+**Production:** https://cyberbaby.vercel.app (deploy `613aTJtEw`, 15s build)
+
+---
+
+## Что изменилось
+
+### 1. SQL миграция Supabase (Dashboard → SQL Editor)
+
+```sql
+ALTER TABLE works ADD COLUMN IF NOT EXISTS visible boolean DEFAULT true;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS heading_font text DEFAULT '''Syne'', sans-serif';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS body_font text DEFAULT '''Cormorant Garamond'', georgia, serif';
+```
+
+Верификация — 3 rows: `body_font text`, `heading_font text`, `visible boolean DEFAULT true` ✅
+
+### 2. supabase.js — маперы шрифтов
+
+**Файл:** `src/lib/supabase.js`
+
+- `dbSettingsToJs()`: добавлены `headingFont: r.heading_font || "'Syne', sans-serif"` и `bodyFont: r.body_font || "'Cormorant Garamond', georgia, serif"`
+- `jsSettingsToDb()`: добавлены `heading_font: s.headingFont` и `body_font: s.bodyFont`
+
+### 3. SettingsContext.jsx — дефолты и applyToDOM
+
+**Файл:** `src/contexts/SettingsContext.jsx`
+
+- Добавлены константы `DEFAULT_HEADING_FONT` и `DEFAULT_BODY_FONT`
+- State включает `headingFont` и `bodyFont`
+- `applyToDOM()`: применяет `--sans` и `--serif` CSS переменные
+- `fetchSettings()`: fallback на дефолты если колонки null
+- Provider экспортирует `DEFAULT_HEADING_FONT` и `DEFAULT_BODY_FONT`
+
+### 4. AdminFontSelector.jsx — полная перезапись
+
+**Файл:** `src/components/admin/AdminFontSelector.jsx`
+
+- Подключён к `useSettings()` — читает `settings.headingFont`/`settings.bodyFont`
+- Контролируемые selects (`value={settings.headingFont}`)
+- При изменении вызывает `await saveSettingsToDb({ headingFont: ... })` — сохраняет в Supabase
+- 4 опции для heading, 4 для body font
+
+**До:** шрифты менялись только через `document.documentElement.style.setProperty`, сбрасывались при reload
+**После:** шрифты персистируются в Supabase, загружаются при старте приложения
+
+## Полный список изменённых файлов
+
+| Файл | Действие | Суть |
+|------|----------|------|
+| `src/lib/supabase.js` | Изменён | heading_font/body_font в DB маперах |
+| `src/contexts/SettingsContext.jsx` | Изменён | DEFAULT_HEADING/BODY_FONT, applyToDOM, provider |
+| `src/components/admin/AdminFontSelector.jsx` | Перезаписан | useSettings + saveSettingsToDb + controlled selects |
+| Supabase DB | SQL миграция | visible, heading_font, body_font колонки добавлены |
+
+## Что НЕ осталось из known issues
+
+- ~~visible hardcoded in supabase.js~~ ✅ исправлено в сессии #6
+- ~~toggleVisibility не персистируется~~ ✅ исправлено в сессии #6
+- ~~AdminFontSelector не персистируется~~ ✅ исправлено в этой сессии
+- ~~Колонки visible/heading_font/body_font отсутствуют в БД~~ ✅ SQL миграция выполнена
+
+## Подводные камни
+
+1. **RLS политики**: Supabase anon key имеет полный доступ к `settings` и `works`. Для продакшена нужны Row Level Security политики.
+2. **THREE.Clock deprecated**: Console warning `THREE.THREE.Clock: deprecated, use THREE.Timer` — косметическое, не влияет на работу.
+3. **Bundle предупреждение**: three.js чанк 498KB > 500KB limit — подавить через `build.chunkSizeWarningLimit: 600`.
