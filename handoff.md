@@ -115,3 +115,53 @@
 4. **AdminFontSelector**: Шрифты не персистятся в Supabase (UI-only, теряются при reload). Нужна колонка `heading_font`/`body_font` в settings.
 5. **Bundle предупреждение**: three.js чанк 498KB > 500KB limit. Можно подавить через `build.chunkSizeWarningLimit: 600`.
 6. **RLS политики**: Supabase anon key имеет полный доступ к таблицам settings и works. Для продакшена нужны Row Level Security политики.
+
+
+---
+
+# Отчет о сессии (Handoff) — 2026-03-21 (сессия #6: Critical Bug Fixes + Ralph Loop)
+
+**Ветка:** `cybergalery-htm-react`
+**Коммиты:**
+- `a144870` — `fix: visible field from DB, persist toggleVisibility to Supabase`
+- `b93d08f` — `fix: persist toggleVisibility to Supabase, remove forced visible:true overrides`
+**Production:** https://cyberbaby.vercel.app
+
+---
+
+## Что изменилось
+
+### 1. CRITICAL FIX: visible поле читается из БД (supabase.js)
+
+**Файл:** `src/lib/supabase.js`
+
+- `dbWorkToJs()`: `visible: true` → `visible: r.visible ?? true` — теперь берётся из БД
+- `jsWorkToDb()`: добавлена строка `if (w.visible !== undefined) row.visible = w.visible;` — visible теперь персистится при обновлении
+
+**До:** Все работы всегда показывались (visible: true hardcode), скрыть через admin было невозможно
+**После:** visible берётся из БД, null-safe fallback = true для legacy записей
+
+### 2. CRITICAL FIX: toggleVisibility персистится в Supabase (WorksContext.jsx)
+
+**Файл:** `src/contexts/WorksContext.jsx`
+
+- `toggleVisibility` стал `async` с оптимистичным апдейтом + rollback при ошибке
+- Вызывает `await updateWorkDb(id, { visible: nextVisible })` для персистенции
+- Убраны принудительные `visible: true` в `fetchWorks().then()` и `addWork`
+- Rollback: если Supabase вернул ошибку — состояние откатывается обратно
+
+**До:** toggleVisibility только менял локальное состояние, при reload страницы всё сбрасывалось
+**После:** visible toggle персистируется, добавлен оптимистичный UI + rollback
+
+## Полный список изменённых файлов
+
+| Файл | Действие | Суть |
+|------|----------|------|
+| `src/lib/supabase.js` | Изменён | visible читается из БД, jsWorkToDb включает visible |
+| `src/contexts/WorksContext.jsx` | Изменён | toggleVisibility async + Supabase persist + rollback |
+
+## Подводные камни (обновлено)
+
+1. **visible колонка в Supabase**: Нужна колонка `visible boolean DEFAULT true` в таблице `works`. Если колонки нет, graceful fallback через `PGRST204` обработчик в `updateWork()`.
+2. **AdminFontSelector**: Всё ещё не персистируется (остаётся из предыдущей сессии). Нужна колонка `heading_font`/`body_font` в settings.
+3. **Предыдущие подводные камни** — см. сессию #5 выше.
